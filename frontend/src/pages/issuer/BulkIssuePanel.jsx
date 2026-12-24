@@ -12,17 +12,14 @@ const WORKBOOK_FIELDS = [
   { key: 'studentName', label: 'Student Name' },
   { key: 'fatherName', label: "Father's Name" },
   { key: 'motherName', label: "Mother's Name" },
-  { key: 'rollNumber', label: 'Roll Number' },
-  { key: 'hallTicketNumber', label: 'Hall Ticket Number' },
-  { key: 'aadhaarLastFour', label: 'Aadhaar Last Four Digits' },
+  { key: 'hallTicketNumber', label: 'Hall Ticket No.' },
+  { key: 'aadhaarLastFour', label: 'Aadhaar Last 4 Digits' },
   { key: 'registrationNumber', label: 'Registration Number' },
   { key: 'degree', label: 'Degree' },
-  { key: 'branch', label: 'Specialization' },
+  { key: 'branch', label: 'Branch' },
   { key: 'academicYear', label: 'Academic Year' },
   { key: 'graduationYear', label: 'Graduation Year' },
   { key: 'cgpa', label: 'CGPA' },
-  { key: 'examMonthYear', label: 'Examination Month and Year' },
-  { key: 'classification', label: 'Classification' },
   { key: 'issueDate', label: 'Issue Date' },
   { key: 'validityMonths', label: 'Validity Months' },
   { key: 'remarks', label: 'Remarks' },
@@ -34,9 +31,17 @@ const HEADER_KEYS = Object.fromEntries([
     [key.toLowerCase(), key],
   ]),
   ['holderemail', 'holderEmail'],
+  ['rollnumber', 'hallTicketNumber'],
+  ['rollno', 'hallTicketNumber'],
+  ['hallticketnumber', 'hallTicketNumber'],
+  ['hallticket', 'hallTicketNumber'],
+  ['specialization', 'branch'],
   ['aadhaarlastdigits', 'aadhaarLastFour'],
   ['aadharlastdigits', 'aadhaarLastFour'],
+  ['aadhaarlastfourdigits', 'aadhaarLastFour'],
   ['aadharlastfourdigits', 'aadhaarLastFour'],
+  ['aadhaar', 'aadhaarLastFour'],
+  ['aadhar', 'aadhaarLastFour'],
 ]);
 
 function localId() {
@@ -73,11 +78,12 @@ function parseSourceRow(source, rowNumber, holders, template) {
   }
 
   const normalizedEmail = values.holderEmail?.toLowerCase();
+  const lookupHallTicket = values.hallTicketNumber || values.rollNumber || '';
   const byEmail = normalizedEmail
     ? holders.find((candidate) => candidate.email.toLowerCase() === normalizedEmail)
     : null;
-  const byRoll = values.rollNumber
-    ? holders.find((candidate) => String(candidate.roll_number || '').toLowerCase() === values.rollNumber.toLowerCase())
+  const byRoll = lookupHallTicket
+    ? holders.find((candidate) => String(candidate.roll_number || '').toLowerCase() === lookupHallTicket.toLowerCase())
     : null;
   const byReg = values.registrationNumber
     ? holders.find((candidate) => String(candidate.registration_number || '').toLowerCase() === values.registrationNumber.toLowerCase())
@@ -88,12 +94,13 @@ function parseSourceRow(source, rowNumber, holders, template) {
   const hasConflictingHolderMatches = uniqueIds.size > 1;
   const mismatchDetails = [];
   if (hasConflictingHolderMatches) {
-    if (byEmail) mismatchDetails.push(`Email "${values.holderEmail}" → ${byEmail.full_name} (Roll: ${byEmail.roll_number || '—'}, Reg: ${byEmail.registration_number || '—'})`);
-    if (byRoll && byRoll.id !== byEmail?.id) mismatchDetails.push(`Roll "${values.rollNumber}" → ${byRoll.full_name}`);
+    if (byEmail) mismatchDetails.push(`Email "${values.holderEmail}" → ${byEmail.full_name} (Hall Ticket: ${byEmail.roll_number || '—'}, Reg: ${byEmail.registration_number || '—'})`);
+    if (byRoll && byRoll.id !== byEmail?.id) mismatchDetails.push(`Hall Ticket "${lookupHallTicket}" → ${byRoll.full_name}`);
     if (byReg && byReg.id !== byEmail?.id && byReg.id !== byRoll?.id) mismatchDetails.push(`Reg "${values.registrationNumber}" → ${byReg.full_name}`);
   }
   const holder = hasConflictingHolderMatches ? null : matchedHolders[0];
   const config = template?.template_configuration || {};
+  const resolvedHallTicket = lookupHallTicket || holder?.roll_number || '';
   const record = {
     rowId: localId(),
     rowNumber,
@@ -102,8 +109,8 @@ function parseSourceRow(source, rowNumber, holders, template) {
     studentName: values.studentName || holder?.full_name || '',
     fatherName: values.fatherName || '',
     motherName: values.motherName || '',
-    rollNumber: values.rollNumber || holder?.roll_number || '',
-    hallTicketNumber: values.hallTicketNumber || holder?.roll_number || '',
+    rollNumber: resolvedHallTicket,
+    hallTicketNumber: resolvedHallTicket,
     aadhaarLastFour: values.aadhaarLastFour || holder?.aadhaar_last_four || '',
     registrationNumber: values.registrationNumber || holder?.registration_number || '',
     degree: values.degree || holder?.degree || '',
@@ -111,8 +118,8 @@ function parseSourceRow(source, rowNumber, holders, template) {
     academicYear: values.academicYear || holder?.academic_year || '',
     graduationYear: values.graduationYear || String(holder?.graduation_year || ''),
     cgpa: values.cgpa || String(holder?.cgpa ?? ''),
-    examMonthYear: values.examMonthYear || '',
-    classification: values.classification || '',
+    examMonthYear: '',
+    classification: '',
     issueDate: values.issueDate || new Date().toISOString().slice(0, 10),
     validityMonths: values.validityMonths || String(config.validityMonths ?? 12),
     issuerName: config.issuerName || '',
@@ -129,7 +136,7 @@ function parseSourceRow(source, rowNumber, holders, template) {
 
 function validateLocally(record) {
   const errors = record.holderMatchError ? [record.holderMatchError] : [];
-  const required = ['studentName', 'rollNumber', 'registrationNumber', 'degree', 'branch', 'academicYear'];
+  const required = ['studentName', 'hallTicketNumber', 'registrationNumber', 'degree', 'branch', 'academicYear'];
   required.forEach((field) => {
     if (!String(record[field] || '').trim()) errors.push(`${WORKBOOK_FIELDS.find((item) => item.key === field)?.label || field} is required.`);
   });
@@ -307,6 +314,7 @@ export function BulkIssuePanel({ templates, holders, selectedTemplateId, onTempl
       try {
         const response = await api.post('/credentials/issue', {
           ...record,
+          rollNumber: (row.hallTicketNumber || row.rollNumber || '').trim(),
           templateId: selectedTemplateId,
           holderId: row.holderId,
           graduationYear: Number(row.graduationYear),
@@ -342,7 +350,8 @@ export function BulkIssuePanel({ templates, holders, selectedTemplateId, onTempl
     { key: 'rowNumber', label: 'Row' },
     { key: 'holderEmail', label: 'Student Email', render: (row) => <span className="text-xs">{row.holderEmail || '—'}</span> },
     { key: 'studentName', label: 'Student' },
-    { key: 'rollNumber', label: 'Roll No.' },
+    { key: 'hallTicketNumber', label: 'Hall Ticket No.', render: (row) => row.hallTicketNumber || row.rollNumber || '—' },
+    { key: 'aadhaarLastFour', label: 'Aadhaar', render: (row) => row.aadhaarLastFour || '—' },
     { key: 'academicYear', label: 'Academic Year' },
     {
       key: 'status',
@@ -412,7 +421,7 @@ export function BulkIssuePanel({ templates, holders, selectedTemplateId, onTempl
             <input type="file" accept=".xlsx,.csv" onChange={handleFile} className="sr-only" disabled={issuing} />
           </label>
           <span className="text-xs text-[#5F7A78]">
-            {fileName || 'Use registered Student Email or Roll Number to match PostgreSQL records. Up to 100 rows.'}
+            {fileName || 'Use registered Student Email or Hall Ticket No. to match PostgreSQL records. Up to 100 rows.'}
           </span>
         </div>
         <p className="text-xs text-[#5F7A78]">
@@ -420,11 +429,11 @@ export function BulkIssuePanel({ templates, holders, selectedTemplateId, onTempl
         </p>
         {holders.length > 0 && (
           <div className="rounded-[12px] bg-[#EEF5F2] border border-[#D6E5E0] px-3.5 py-2.5 text-xs text-[#0D2B2C]">
-            <p className="font-semibold mb-1">Registered Students (use matching Email, Roll No. &amp; Reg No.):</p>
+            <p className="font-semibold mb-1">Registered Students (use matching Email, Hall Ticket No., Reg No. &amp; Aadhaar):</p>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[#5F7A78]">
               {holders.map((h) => (
                 <span key={h.id}>
-                  <strong className="text-[#0D2B2C]">{h.full_name}</strong>: {h.email} · Roll {h.roll_number || '—'} · Reg {h.registration_number || '—'}
+                  <strong className="text-[#0D2B2C]">{h.full_name}</strong>: {h.email} · HT {h.roll_number || '—'} · Reg {h.registration_number || '—'}{h.aadhaar_last_four ? ` · Aadhaar ${h.aadhaar_last_four}` : ''}
                 </span>
               ))}
             </div>
@@ -498,17 +507,14 @@ export function BulkIssuePanel({ templates, holders, selectedTemplateId, onTempl
               ['studentName', 'Student Name'],
               ['fatherName', "Father's Name"],
               ['motherName', "Mother's Name"],
-              ['rollNumber', 'Roll Number'],
-              ['hallTicketNumber', 'Hall Ticket Number'],
-              ['aadhaarLastFour', 'Aadhaar Last Four Digits'],
+              ['hallTicketNumber', 'Hall Ticket No.'],
+              ['aadhaarLastFour', 'Aadhaar Last 4 Digits'],
               ['registrationNumber', 'Registration Number'],
               ['degree', 'Degree'],
-              ['branch', 'Specialization'],
+              ['branch', 'Branch'],
               ['academicYear', 'Academic Year'],
               ['graduationYear', 'Graduation Year'],
               ['cgpa', 'CGPA'],
-              ['examMonthYear', 'Examination Month and Year'],
-              ['classification', 'Classification'],
               ['issueDate', 'Issue Date'],
               ['validityMonths', 'Validity Months'],
               ['remarks', 'Remarks'],
@@ -520,8 +526,18 @@ export function BulkIssuePanel({ templates, holders, selectedTemplateId, onTempl
                 <input
                   type={key === 'issueDate' ? 'date' : key === 'graduationYear' || key === 'cgpa' || key === 'validityMonths' ? 'number' : 'text'}
                   step={key === 'cgpa' ? '0.01' : undefined}
+                  maxLength={key === 'aadhaarLastFour' ? 4 : undefined}
                   value={editing[key] || ''}
-                  onChange={(event) => setEditing({ ...editing, [key]: event.target.value })}
+                  onChange={(event) => {
+                    const raw = event.target.value;
+                    if (key === 'hallTicketNumber') {
+                      setEditing({ ...editing, hallTicketNumber: raw, rollNumber: raw });
+                    } else if (key === 'aadhaarLastFour') {
+                      setEditing({ ...editing, aadhaarLastFour: raw.replace(/\D/g, '').slice(0, 4) });
+                    } else {
+                      setEditing({ ...editing, [key]: raw });
+                    }
+                  }}
                   className="pc-input w-full px-3 py-2"
                 />
               </div>

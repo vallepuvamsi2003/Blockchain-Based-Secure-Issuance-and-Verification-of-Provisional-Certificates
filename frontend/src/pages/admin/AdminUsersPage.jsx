@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Papa from 'papaparse';
+import QRCode from 'qrcode';
 import { api } from '../../services/api';
 import { formatRoleLabel } from '../../context/AuthContext';
 import { DataTable } from '../../components/common/DataTable';
@@ -7,7 +8,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { AlertBanner } from '../../components/common/Toast';
 import { ConfirmDialog, Modal } from '../../components/common/Modal';
 import { PageHeader } from '../../components/common/DashboardPrimitives';
-import { IconDownload, IconEdit, IconEye, IconEyeOff, IconTrash } from '../../components/common/Icons';
+import { IconDownload, IconEdit, IconEye, IconEyeOff, IconQr, IconTrash } from '../../components/common/Icons';
 import { createTemplateWorkbook } from '../../utils/spreadsheetTemplate';
 
 const HOLDER_FIELDS = [
@@ -133,6 +134,8 @@ export function AdminUsersPage() {
   const [bulkFileName, setBulkFileName] = useState('');
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [walletModal, setWalletModal] = useState(null); // { user, offer, qrDataUrl, statusText }
+  const [walletBusy, setWalletBusy] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -238,6 +241,68 @@ export function AdminUsersPage() {
       setSubmitting(false);
     }
   };
+
+  const openWalletOfferModal = async (u, forceNew = false) => {
+    setWalletBusy(true);
+    setError('');
+    try {
+      const res = await api.post(`/users/${u.id}/wallet-offer`, { forceNew });
+      const { offer, user: updatedUser } = res.data;
+      const qrDataUrl = await QRCode.toDataURL(offer.shortUrl, {
+        errorCorrectionLevel: 'M',
+        scale: 6,
+        margin: 4,
+      });
+      setWalletModal({
+        user: updatedUser || u,
+        offer,
+        qrDataUrl,
+        statusText: offer.status || 'OFFER_CREATED',
+      });
+      loadData();
+    } catch (err) {
+      setError(err.message || 'Unable to generate e-IDStack wallet onboarding QR.');
+    } finally {
+      setWalletBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!walletModal?.user?.id || walletModal.user.wallet_status === 'VERIFIED') return undefined;
+    let active = true;
+    let timer;
+
+    const poll = async () => {
+      try {
+        const res = await api.get(`/users/${walletModal.user.id}/wallet-offer/status`);
+        if (!active) return;
+        const { user: updatedUser, walletStatus, offerStatus } = res.data;
+        setWalletModal((prev) =>
+          prev
+            ? {
+                ...prev,
+                user: updatedUser || prev.user,
+                statusText: walletStatus === 'VERIFIED' ? 'VERIFIED' : offerStatus || 'PENDING',
+              }
+            : null
+        );
+        if (walletStatus === 'VERIFIED') {
+          setSuccess(`Wallet verified for ${updatedUser?.full_name || walletModal.user.full_name}. They can now sign in with e-IDStack proof requests.`);
+          loadData();
+          return;
+        }
+        timer = setTimeout(poll, 3000);
+      } catch {
+        if (active) timer = setTimeout(poll, 4500);
+      }
+    };
+
+    timer = setTimeout(poll, 2500);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [walletModal?.user?.id, walletModal?.user?.wallet_status, loadData]);
 
   const handleConfirmRoleChange = async () => {
     if (!roleModal) return;
@@ -502,6 +567,11 @@ export function AdminUsersPage() {
               ),
             },
             {
+              key: 'wallet_status',
+              label: 'Wallet Status',
+              render: (u) => <StatusBadge value={u.wallet_status || 'PENDING'} />,
+            },
+            {
               key: 'account_status',
               label: 'Status',
               render: (u) => <StatusBadge value={u.account_status} />,
@@ -511,6 +581,16 @@ export function AdminUsersPage() {
               label: 'Actions',
               render: (u) => (
                 <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={walletBusy}
+                    title={u.wallet_status === 'VERIFIED' ? 'View / Re-issue Wallet Credential QR' : 'Generate Wallet Onboarding QR'}
+                    aria-label={`Wallet QR for ${u.full_name}`}
+                    onClick={() => openWalletOfferModal(u, false)}
+                    className="text-[#0B7A60] hover:text-[#0D3B3D] p-1 rounded-md disabled:opacity-50"
+                  >
+                    <IconQr className="w-4 h-4" />
+                  </button>
                   {u.account_status === 'ACTIVE' ? (
                     <button
                       type="button"
@@ -961,6 +1041,68 @@ export function AdminUsersPage() {
         message={`Permanently delete ${deleteTarget?.full_name || 'this user'} from the database? This cannot be undone, and their details can be enrolled again later.`}
         confirmLabel="Delete Permanently"
       />
+
+      <Modal
+        open={Boolean(walletModal)}
+        onClose={() => setWalletModal(null)}
+        title={`e-IDStack Wallet Onboarding — ${walletModal?.user?.full_name || ''}`}
+        maxWidth="max-w-md"
+      >
+        {walletModal && (
+          <div className="space-y-4 text-center">
+            <div className="flex items-center justify-between text-xs bg-[#EEF5F2] border border-[#D6E5E0] rounded-[12px] px-3.5 py-2.5">
+              <div className="text-left">
+                <p className="font-bold text-[#0D2B2C]">{walletModal.user.full_name}</p>
+                <p className="text-[#5F7A78]">{walletModal.user.email} • {formatRoleLabel(walletModal.user.role_name)}</p>
+              </div>
+              <StatusBadge value={walletModal.user.wallet_status || 'PENDING'} />
+            </div>
+
+            {walletModal.qrDataUrl && (
+              <img
+                src={walletModal.qrDataUrl}
+                alt="e-IDStack wallet onboarding QR code"
+                className="w-56 h-56 mx-auto rounded-[16px] border border-[#D6E5E0] p-2 bg-white"
+              />
+            )}
+
+            <p className="text-xs text-[#5F7A78]">
+              Scan with the user&apos;s e-IDStack mobile app to store their ProCertify identity credential. Once accepted,
+              every future login uses a fresh single-use proof request QR.
+            </p>
+            <p className="text-xs font-semibold text-[#0B7A60]">Status: {walletModal.statusText}</p>
+
+            {walletModal.offer?.shortUrl && (
+              <a
+                href={walletModal.offer.shortUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="pc-btn pc-btn-teal w-full py-2.5 text-xs inline-flex items-center justify-center"
+              >
+                Open in e-IDStack Wallet
+              </a>
+            )}
+
+            <div className="flex justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={walletBusy}
+                onClick={() => openWalletOfferModal(walletModal.user, true)}
+                className="pc-btn pc-btn-secondary px-4 py-2 text-xs disabled:opacity-60"
+              >
+                {walletBusy ? 'Issuing...' : 'Re-issue QR'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setWalletModal(null)}
+                className="pc-btn pc-btn-coral px-4 py-2 text-xs"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <ConfirmDialog
         open={Boolean(statusModal)}

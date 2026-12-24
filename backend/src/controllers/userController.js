@@ -2,6 +2,7 @@ const { sendSuccess } = require('../utils/response');
 const { NotFoundError, BadRequestError } = require('../utils/errors');
 const { createUserSchema } = require('../validators/schemas');
 const { hashPassword, generateUniqueDid } = require('../utils/crypto');
+const authService = require('../services/auth/authService');
 const userRepo = require('../repositories/userRepository');
 const sessionRepo = require('../repositories/sessionRepository');
 const auditRepo = require('../repositories/auditRepository');
@@ -384,11 +385,38 @@ async function updateInstitution(req, res, next) {
   }
 }
 
+async function issueWalletOffer(req, res, next) {
+  try {
+    const user = await userRepo.findUserById(req.params.id);
+    if (!user) throw new NotFoundError('User not found.');
+    const forceNew = Boolean(req.body?.forceNew);
+    const offer = await authService.issueUserWalletOffer(user, { forceNew });
+    const updatedUser = await userRepo.findUserById(user.id);
+    return sendSuccess(res, 200, 'e-IDStack wallet onboarding QR created.', {
+      user: updatedUser,
+      offer,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function getWalletOfferStatus(req, res, next) {
+  try {
+    const result = await authService.pollUserWalletOfferStatus(req.params.id);
+    return sendSuccess(res, 200, 'Wallet onboarding status retrieved.', result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   listUsers,
   listHolders,
   getUser,
   createUser,
+  issueWalletOffer,
+  getWalletOfferStatus,
   getBulkUserPayload,
   validateBulkUsers,
   createBulkUsers,

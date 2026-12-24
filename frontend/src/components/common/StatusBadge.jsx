@@ -2,6 +2,7 @@ import React from 'react';
 
 const STYLE_MAP = {
   VALID: 'bg-[#DCF5EE] text-[#0B7A60] border-[#7FD8C4]/60',
+  VERIFIED: 'bg-[#DCF5EE] text-[#0B7A60] border-[#7FD8C4]/60',
   ACTIVE: 'bg-[#DCF5EE] text-[#0B7A60] border-[#7FD8C4]/60',
   APPROVED: 'bg-[#DCF5EE] text-[#0B7A60] border-[#7FD8C4]/60',
   ISSUED: 'bg-[#DCF5EE] text-[#0B7A60] border-[#7FD8C4]/60',
@@ -39,6 +40,7 @@ const STYLE_MAP = {
 
 const DOT_MAP = {
   VALID: 'bg-[#0B7A60]',
+  VERIFIED: 'bg-[#0B7A60]',
   ACTIVE: 'bg-[#0B7A60]',
   APPROVED: 'bg-[#0B7A60]',
   ISSUED: 'bg-[#0B7A60]',

@@ -123,6 +123,38 @@ async function getProfile(req, res, next) {
   }
 }
 
+async function startWalletLogin(req, res, next) {
+  try {
+    const result = await authService.startWalletAuth(req.body);
+    return sendSuccess(res, 200, result.message || 'Authentication QR code generated.', result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function pollWalletLoginStatus(req, res, next) {
+  try {
+    const result = await authService.pollWalletAuthStatus(req.params.sessionId);
+    if (result.authenticated && result.sessionToken) {
+      res.cookie(SESSION_COOKIE_NAME, result.sessionToken, cookieOptions());
+      const { sessionToken: _hidden, ...safeResult } = result;
+      return sendSuccess(res, 200, 'Authenticated via e-IDStack wallet.', safeResult);
+    }
+    return sendSuccess(res, 200, 'Wallet authentication status retrieved.', result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function cancelWalletLogin(req, res, next) {
+  try {
+    const result = await authService.cancelWalletAuth(req.params.sessionId);
+    return sendSuccess(res, 200, 'Authentication request cancelled.', result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function logout(req, res, next) {
   try {
     const rawToken = req.cookies?.[SESSION_COOKIE_NAME];
@@ -136,6 +168,9 @@ async function logout(req, res, next) {
 
 module.exports = {
   login,
+  startWalletLogin,
+  pollWalletLoginStatus,
+  cancelWalletLogin,
   createChallenge,
   verifyProof,
   devWalletSign,

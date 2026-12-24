@@ -16,6 +16,12 @@ const loginSchema = z.object({
   intendedRole: roleEnum.optional(),
 });
 
+const walletLoginStartSchema = z.object({
+  email: z.string().trim().email('Please enter a valid registered email address.').max(255),
+  intendedRole: roleEnum,
+  forceNewOffer: z.boolean().optional().default(false),
+});
+
 const verifyProofSchema = z.object({
   challenge: z.string().min(16),
   requestReference: z.string().min(4),
@@ -230,6 +236,7 @@ const verifyRequestCredentialSchema = z.object({
 module.exports = {
   challengeSchema,
   loginSchema,
+  walletLoginStartSchema,
   verifyProofSchema,
   devWalletSignSchema,
   createUserSchema,

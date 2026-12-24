@@ -57,7 +57,13 @@ export function ProfilePage() {
                 {profile.did || 'Not assigned'}
               </span>
             </div>
-            <div className="sm:col-span-2 p-4 rounded-[14px] bg-[#EEF5F2] border border-[#D6E5E0]">
+            <div className="p-4 rounded-[14px] bg-[#EEF5F2] border border-[#D6E5E0]">
+              <span className="text-xs font-semibold text-[#5F7A78] block">Wallet Status</span>
+              <div className="mt-1">
+                <StatusBadge value={profile.wallet_status || 'PENDING'} />
+              </div>
+            </div>
+            <div className="p-4 rounded-[14px] bg-[#EEF5F2] border border-[#D6E5E0]">
               <span className="text-xs font-semibold text-[#5F7A78] block">Last Login (UTC)</span>
               <span className="text-xs font-semibold text-[#0D2B2C] mt-0.5 block">
                 {profile.last_login_at ? new Date(profile.last_login_at).toLocaleString() : 'Current session'}

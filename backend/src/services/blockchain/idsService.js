@@ -129,6 +129,17 @@ const PROVISIONAL_SCHEMA_ATTRIBUTES = [
 
 const PROVISIONAL_SCHEMA_ATTR_NAMES = PROVISIONAL_SCHEMA_ATTRIBUTES.map((a) => a.attributeName);
 
+const AUTH_SCHEMA_ATTRIBUTES = [
+  { attributeName: 'userId', schemaDataType: 'string', displayName: 'User ID' },
+  { attributeName: 'email', schemaDataType: 'string', displayName: 'Email Address' },
+  { attributeName: 'fullName', schemaDataType: 'string', displayName: 'Full Name' },
+  { attributeName: 'role', schemaDataType: 'string', displayName: 'Assigned Role' },
+  { attributeName: 'did', schemaDataType: 'string', displayName: 'Identity DID' },
+  { attributeName: 'institutionName', schemaDataType: 'string', displayName: 'Institution Name' },
+];
+
+const AUTH_SCHEMA_ATTR_NAMES = AUTH_SCHEMA_ATTRIBUTES.map((a) => a.attributeName);
+
 function normalizeSchemaAttributes(attributes) {
   return attributes.map((attr) =>
     typeof attr === 'string'
@@ -561,6 +572,103 @@ class IdsBlockchainService {
     );
   }
 
+  async issueAuthIdentityOffer({ userId, email, fullName, role, did, institutionName = '' }) {
+    if (!env.idsApiBaseUrl || !env.idsApiKey) {
+      throw new ServiceUnavailableError(
+        'e-IDStack API is not configured. Set IDS_API_BASE_URL and IDS_API_KEY in backend/.env.',
+        'IDS_NOT_CONFIGURED'
+      );
+    }
+    if (!env.idsAuthSchemaId || !env.idsAuthCredentialDefinitionId) {
+      throw new ServiceUnavailableError(
+        'e-IDStack auth credential profile is not configured. Run `npm run ids:auth:setup` and set IDS_AUTH_SCHEMA_ID and IDS_AUTH_CREDENTIAL_DEFINITION_ID in backend/.env.',
+        'IDS_AUTH_PROFILE_NOT_CONFIGURED'
+      );
+    }
+
+    const attributes = {
+      userId: String(userId || ''),
+      email: String(email || '').trim().toLowerCase(),
+      fullName: String(fullName || ''),
+      role: String(role || ''),
+      did: String(did || ''),
+      institutionName: String(institutionName || ''),
+    };
+
+    const result = await callIdsApi(
+      '/issuance/oob-offer',
+      'POST',
+      {
+        credentialDefinitionId: env.idsAuthCredentialDefinitionId,
+        schemaId: env.idsAuthSchemaId,
+        attributes,
+        comment: `ProCertify ${role} identity credential for ${attributes.email}`,
+        category: 'education',
+      },
+      60000
+    );
+
+    const credentialExchange = result.credentialExchange || {};
+    const credentialExchangeId = credentialExchange.id || result.credentialExchangeId || '';
+    const shortUrl = result.shortUrl || '';
+    if (!credentialExchangeId || !shortUrl) {
+      throw new ServiceUnavailableError(
+        'e-IDStack did not return a credential exchange ID and wallet offer URL.',
+        'IDS_INVALID_OFFER_RESPONSE'
+      );
+    }
+
+    return {
+      credentialExchangeId,
+      shortUrl,
+      schemaId: result.schemaId || env.idsAuthSchemaId,
+      credentialDefinitionId: result.credentialDefinitionId || env.idsAuthCredentialDefinitionId,
+      outOfBandId: result.outOfBandId || '',
+    };
+  }
+
+  async createAuthWalletProofRequest({ email, role, sessionId }) {
+    if (!env.idsApiBaseUrl || !env.idsApiKey) {
+      throw new ServiceUnavailableError(
+        'e-IDStack API is not configured. Set IDS_API_BASE_URL and IDS_API_KEY in backend/.env.',
+        'IDS_NOT_CONFIGURED'
+      );
+    }
+    if (!env.idsAuthCredentialDefinitionId) {
+      throw new ServiceUnavailableError(
+        'e-IDStack auth credential profile is not configured. Run `npm run ids:auth:setup` and set IDS_AUTH_CREDENTIAL_DEFINITION_ID in backend/.env.',
+        'IDS_AUTH_PROFILE_NOT_CONFIGURED'
+      );
+    }
+
+    const result = await callIdsApi('/verification/createproofRequest', 'POST', {
+      credDefId: env.idsAuthCredentialDefinitionId,
+      attributes: [
+        { name: 'userId' },
+        { name: 'email' },
+        { name: 'fullName' },
+        { name: 'role' },
+        { name: 'did' },
+      ],
+      comment: `ProCertify ${role} login for ${email} (ref ${String(sessionId || '').slice(0, 8)})`,
+    });
+
+    const proofRecordId = result.proofRecordId || result.id || '';
+    const shortUrl = result.shortUrl || '';
+    if (!proofRecordId || !shortUrl) {
+      throw new ServiceUnavailableError(
+        'e-IDStack did not return a proof record ID and wallet URL.',
+        'IDS_INVALID_PROOF_REQUEST_RESPONSE'
+      );
+    }
+
+    return {
+      proofRecordId,
+      shortUrl,
+      expiresAt: result.expiresAt || null,
+    };
+  }
+
   async verifyIssuedCredential({ credential, presentedProof = null }) {
     if (isMockModeAllowed()) {
       const claims = credential.credential_claims || {};
@@ -653,5 +761,7 @@ class IdsBlockchainService {
 const idsServiceInstance = new IdsBlockchainService();
 idsServiceInstance.PROVISIONAL_SCHEMA_ATTRIBUTES = PROVISIONAL_SCHEMA_ATTRIBUTES;
 idsServiceInstance.PROVISIONAL_SCHEMA_ATTR_NAMES = PROVISIONAL_SCHEMA_ATTR_NAMES;
+idsServiceInstance.AUTH_SCHEMA_ATTRIBUTES = AUTH_SCHEMA_ATTRIBUTES;
+idsServiceInstance.AUTH_SCHEMA_ATTR_NAMES = AUTH_SCHEMA_ATTR_NAMES;
 
 module.exports = idsServiceInstance;

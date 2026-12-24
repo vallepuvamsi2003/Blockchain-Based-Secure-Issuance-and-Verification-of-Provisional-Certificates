@@ -11,6 +11,7 @@
     "db:seed": "node src/config/seed.js",
     "db:seed:dev": "node src/config/seed.js --dev",
     "ids:setup": "node src/scripts/setupIdsCredentialProfile.js",
+    "ids:auth:setup": "node src/scripts/setupIdsAuthProfile.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {

@@ -48,6 +48,8 @@ function validateEnv() {
     idsWalletReference: process.env.IDS_WALLET_REFERENCE || '',
     idsSchemaId: process.env.IDS_SCHEMA_ID || '',
     idsCredentialDefinitionId: process.env.IDS_CREDENTIAL_DEFINITION_ID || '',
+    idsAuthSchemaId: process.env.IDS_AUTH_SCHEMA_ID || '',
+    idsAuthCredentialDefinitionId: process.env.IDS_AUTH_CREDENTIAL_DEFINITION_ID || '',
     credentialIntegrationMode: integrationMode,
     authIntegrationMode,
   };

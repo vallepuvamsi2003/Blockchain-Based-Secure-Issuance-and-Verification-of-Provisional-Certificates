@@ -40,6 +40,8 @@ router.post(
 );
 router.post('/', requirePermission(PERMISSIONS.USERS_MANAGE), validateRequest(createUserSchema), userController.createUser);
 router.get('/:id', requirePermission(PERMISSIONS.USERS_MANAGE), userController.getUser);
+router.post('/:id/wallet-offer', requirePermission(PERMISSIONS.USERS_MANAGE), userController.issueWalletOffer);
+router.get('/:id/wallet-offer/status', requirePermission(PERMISSIONS.USERS_MANAGE), userController.getWalletOfferStatus);
 router.patch('/:id', requirePermission(PERMISSIONS.USERS_MANAGE), validateRequest(updateUserSchema), userController.updateUser);
 router.patch(
   '/:id/role',

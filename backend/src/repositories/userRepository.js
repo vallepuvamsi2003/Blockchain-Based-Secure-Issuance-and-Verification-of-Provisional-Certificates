@@ -5,6 +5,8 @@ async function findUserById(id) {
     `SELECT u.id, u.full_name, u.email, u.did, u.role_id, r.role_name, u.institution_id,
             i.institution_name, i.institution_code, i.issuer_did,
             u.account_status, u.created_at, u.updated_at, u.last_login_at,
+            u.wallet_status, u.wallet_credential_exchange_id, u.wallet_offer_short_url,
+            u.wallet_offer_status, u.wallet_verified_at, u.wallet_identity_reference,
             sp.aadhaar_last_four
      FROM users u
      JOIN roles r ON r.id = u.role_id
@@ -43,7 +45,9 @@ async function findUserByEmail(email) {
 async function findUserForLoginByEmail(email) {
   const res = await query(
     `SELECT u.id, u.full_name, u.email, u.did, u.password_hash, u.role_id, r.role_name, u.institution_id,
-            i.institution_name, u.account_status, u.archived_at, u.last_login_at
+            i.institution_name, u.account_status, u.archived_at, u.last_login_at,
+            u.wallet_status, u.wallet_credential_exchange_id, u.wallet_offer_short_url,
+            u.wallet_offer_status, u.wallet_verified_at, u.wallet_identity_reference
      FROM users u
      JOIN roles r ON r.id = u.role_id
      LEFT JOIN institutions i ON i.id = u.institution_id
@@ -90,6 +94,8 @@ async function listUsers({ search = '', role = '', status = '', page = 1, limit 
   const rowsRes = await query(
     `SELECT u.id, u.full_name, u.email, u.did, r.role_name, u.institution_id,
             i.institution_name, u.account_status, u.created_at, u.updated_at, u.last_login_at,
+            u.wallet_status, u.wallet_credential_exchange_id, u.wallet_offer_short_url,
+            u.wallet_offer_status, u.wallet_verified_at, u.wallet_identity_reference,
             sp.roll_number, sp.registration_number, sp.aadhaar_last_four, sp.degree, sp.branch, sp.academic_year, sp.graduation_year, sp.cgpa
      FROM users u
      JOIN roles r ON r.id = u.role_id

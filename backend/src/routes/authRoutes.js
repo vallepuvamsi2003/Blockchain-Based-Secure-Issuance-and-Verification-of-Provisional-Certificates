@@ -2,7 +2,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { env } = require('../config/env');
 const { authenticateSession, validateRequest } = require('../middleware/authMiddleware');
-const { loginSchema, challengeSchema, verifyProofSchema, devWalletSignSchema } = require('../validators/schemas');
+const { loginSchema, walletLoginStartSchema, challengeSchema, verifyProofSchema, devWalletSignSchema } = require('../validators/schemas');
 const authController = require('../controllers/authController');
 
 const router = express.Router();
@@ -19,7 +19,17 @@ const authLimiter = rateLimit({
   },
 });
 
+const pollLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 600,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 router.post('/login', authLimiter, validateRequest(loginSchema), authController.login);
+router.post('/wallet/start', authLimiter, validateRequest(walletLoginStartSchema), authController.startWalletLogin);
+router.get('/wallet/:sessionId/status', pollLimiter, authController.pollWalletLoginStatus);
+router.post('/wallet/:sessionId/cancel', pollLimiter, authController.cancelWalletLogin);
 router.post('/challenge', authLimiter, validateRequest(challengeSchema), authController.createChallenge);
 router.post('/verify-proof', authLimiter, validateRequest(verifyProofSchema), authController.verifyProof);
 
