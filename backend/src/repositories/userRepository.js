@@ -327,36 +327,14 @@ async function updateUserStatus(id, accountStatus) {
 }
 
 async function deleteUser(id) {
-  return withTransaction(async (client) => {
-    await client.query('SAVEPOINT try_hard_delete_user');
-    try {
-      const hardRes = await client.query(
-        `DELETE FROM users
-         WHERE id = $1 AND archived_at IS NULL
-         RETURNING id, full_name, email`,
-        [id]
-      );
-      await client.query('RELEASE SAVEPOINT try_hard_delete_user');
-      if (hardRes.rows.length === 0) return null;
-      return { ...hardRes.rows[0], deletedMode: 'HARD' };
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT try_hard_delete_user');
-      await client.query('RELEASE SAVEPOINT try_hard_delete_user');
-      if (!['23503', '23001', 'P0001'].includes(error.code)) throw error;
-
-      const archiveRes = await client.query(
-        `UPDATE users
-         SET account_status = 'INACTIVE',
-             archived_at = (NOW() AT TIME ZONE 'UTC'),
-             updated_at = (NOW() AT TIME ZONE 'UTC')
-         WHERE id = $1 AND archived_at IS NULL
-         RETURNING id, full_name, email`,
-        [id]
-      );
-      if (archiveRes.rows.length === 0) return null;
-      return { ...archiveRes.rows[0], deletedMode: 'ARCHIVED' };
-    }
-  });
+  const hardRes = await query(
+    `DELETE FROM users
+     WHERE id = $1
+     RETURNING id, full_name, email`,
+    [id]
+  );
+  if (hardRes.rows.length === 0) return null;
+  return { ...hardRes.rows[0], deletedMode: 'HARD' };
 }
 
 async function archiveUser(id) {

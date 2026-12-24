@@ -104,7 +104,7 @@ async function deleteVerificationHistory(req, res, next) {
   try {
     const deleted = await verificationRepo.deleteVerificationForVerifier(req.params.id, req.user.id);
     if (!deleted) throw new NotFoundError('Verification record not found.');
-    return sendSuccess(res, 200, 'Verification history entry deleted successfully.', { id: deleted.id });
+    return sendSuccess(res, 200, 'Verification history entry permanently deleted from database.', { id: deleted.id });
   } catch (err) {
     return next(err);
   }

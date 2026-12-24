@@ -343,7 +343,7 @@ export function AdminUsersPage() {
         items: prev.items.filter((u) => u.id !== deletedId),
         total: Math.max(0, prev.total - 1),
       }));
-      setSuccess(`User ${deletedName} was deleted.`);
+      setSuccess(`User ${deletedName} was permanently deleted from the database.`);
       setDeleteTarget(null);
       await loadData();
     } catch (err) {
@@ -904,8 +904,8 @@ export function AdminUsersPage() {
         loading={submitting}
         danger
         title="Delete User"
-        message={`Delete ${deleteTarget?.full_name || 'this user'}? They will be removed from the system and will no longer be displayed.`}
-        confirmLabel="Delete"
+        message={`Permanently delete ${deleteTarget?.full_name || 'this user'} from the database? This cannot be undone, and their details can be enrolled again later.`}
+        confirmLabel="Delete Permanently"
       />
 
       <ConfirmDialog

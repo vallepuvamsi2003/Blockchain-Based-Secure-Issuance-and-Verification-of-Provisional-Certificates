@@ -53,6 +53,6 @@ router.patch(
   validateRequest(updateUserStatusSchema),
   userController.updateUserStatus
 );
-router.delete('/:id', requirePermission(PERMISSIONS.USERS_MANAGE), userController.archiveUser);
+router.delete('/:id', requirePermission(PERMISSIONS.USERS_MANAGE), userController.deleteUser);
 
 module.exports = router;

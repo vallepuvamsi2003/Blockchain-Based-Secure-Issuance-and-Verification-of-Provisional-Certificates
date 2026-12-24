@@ -138,31 +138,12 @@ async function findVerificationById(id) {
 }
 
 async function deleteVerificationForAdmin(id) {
-  return withTransaction(async (client) => {
-    await client.query('SAVEPOINT try_hard_delete_verification_admin');
-    try {
-      const hardRes = await client.query(
-        `DELETE FROM verification_logs WHERE id = $1 AND admin_deleted_at IS NULL RETURNING id`,
-        [id]
-      );
-      await client.query('RELEASE SAVEPOINT try_hard_delete_verification_admin');
-      if (hardRes.rows.length === 0) return null;
-      return { ...hardRes.rows[0], deletedMode: 'HARD' };
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT try_hard_delete_verification_admin');
-      await client.query('RELEASE SAVEPOINT try_hard_delete_verification_admin');
-      if (!['23503', '23001', 'P0001'].includes(error.code)) throw error;
-      const hideRes = await client.query(
-        `UPDATE verification_logs
-         SET admin_deleted_at = (NOW() AT TIME ZONE 'UTC')
-         WHERE id = $1 AND admin_deleted_at IS NULL
-         RETURNING id`,
-        [id]
-      );
-      if (hideRes.rows.length === 0) return null;
-      return { ...hideRes.rows[0], deletedMode: 'HIDDEN' };
-    }
-  });
+  const hardRes = await query(
+    `DELETE FROM verification_logs WHERE id = $1 RETURNING id`,
+    [id]
+  );
+  if (hardRes.rows.length === 0) return null;
+  return { ...hardRes.rows[0], deletedMode: 'HARD' };
 }
 
 async function hideFailedVerificationLog(id, userId) {
@@ -226,7 +207,7 @@ async function listFailedVerifications({
   const countRes = await query(
     `SELECT COUNT(*)::int AS total
      FROM failed_verification_logs fvl
-     JOIN verification_logs vl ON vl.id = fvl.verification_log_id
+     LEFT JOIN verification_logs vl ON vl.id = fvl.verification_log_id
      LEFT JOIN credentials c ON c.id = fvl.credential_id
      LEFT JOIN users u ON u.id = fvl.verifier_id
      ${whereClause}`,
@@ -238,7 +219,7 @@ async function listFailedVerifications({
             c.credential_identifier,
             u.full_name AS verifier_name, u.email AS verifier_email
      FROM failed_verification_logs fvl
-     JOIN verification_logs vl ON vl.id = fvl.verification_log_id
+     LEFT JOIN verification_logs vl ON vl.id = fvl.verification_log_id
      LEFT JOIN credentials c ON c.id = fvl.credential_id
      LEFT JOIN users u ON u.id = fvl.verifier_id
      ${whereClause}
@@ -279,7 +260,7 @@ async function findFailedVerificationById(id) {
             c.credential_identifier,
             u.full_name AS verifier_name, u.email AS verifier_email
      FROM failed_verification_logs fvl
-     JOIN verification_logs vl ON vl.id = fvl.verification_log_id
+     LEFT JOIN verification_logs vl ON vl.id = fvl.verification_log_id
      LEFT JOIN credentials c ON c.id = fvl.credential_id
      LEFT JOIN users u ON u.id = fvl.verifier_id
      WHERE fvl.id = $1`,
@@ -436,33 +417,14 @@ async function finalizeIdsVerificationRequest({
 }
 
 async function deleteVerificationForVerifier(id, verifierId) {
-  return withTransaction(async (client) => {
-    await client.query('SAVEPOINT try_hard_delete_verification');
-    try {
-      const hardRes = await client.query(
-        `DELETE FROM verification_logs
-         WHERE id = $1 AND verifier_id = $2 AND hidden_by_verifier_at IS NULL
-         RETURNING id`,
-        [id, verifierId]
-      );
-      await client.query('RELEASE SAVEPOINT try_hard_delete_verification');
-      if (hardRes.rows.length === 0) return null;
-      return { ...hardRes.rows[0], deletedMode: 'HARD' };
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT try_hard_delete_verification');
-      await client.query('RELEASE SAVEPOINT try_hard_delete_verification');
-      if (!['23503', '23001', 'P0001'].includes(error.code)) throw error;
-      const hideRes = await client.query(
-        `UPDATE verification_logs
-         SET hidden_by_verifier_at = (NOW() AT TIME ZONE 'UTC')
-         WHERE id = $1 AND verifier_id = $2 AND hidden_by_verifier_at IS NULL
-         RETURNING id`,
-        [id, verifierId]
-      );
-      if (hideRes.rows.length === 0) return null;
-      return { ...hideRes.rows[0], deletedMode: 'HIDDEN' };
-    }
-  });
+  const hardRes = await query(
+    `DELETE FROM verification_logs
+     WHERE id = $1 AND verifier_id = $2
+     RETURNING id`,
+    [id, verifierId]
+  );
+  if (hardRes.rows.length === 0) return null;
+  return { ...hardRes.rows[0], deletedMode: 'HARD' };
 }
 
 module.exports = {

@@ -66,7 +66,7 @@ export function IssuerTemplatesPage() {
         items: prev.items.filter((item) => item.id !== deletedId),
         total: Math.max(0, prev.total - 1),
       }));
-      setSuccess(`Deleted template "${deletedName}".`);
+      setSuccess(`Permanently deleted template "${deletedName}" from database.`);
       setDeleteTarget(null);
       await loadTemplates();
     } catch (err) {
@@ -188,8 +188,8 @@ export function IssuerTemplatesPage() {
         loading={busy}
         danger
         title="Delete Certificate Template"
-        message={`Delete "${deleteTarget?.template_name || 'this template'}"? It will be removed and will no longer be displayed.`}
-        confirmLabel="Delete"
+        message={`Permanently delete "${deleteTarget?.template_name || 'this template'}" from the database? This cannot be undone. Issued certificates retain their snapshot.`}
+        confirmLabel="Delete Permanently"
       />
     </div>
   );

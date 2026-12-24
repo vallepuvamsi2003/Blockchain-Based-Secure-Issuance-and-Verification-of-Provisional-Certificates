@@ -40,23 +40,23 @@ async function getMyCredential(req, res, next) {
 async function deleteMyCredential(req, res, next) {
   try {
     const credential = await credentialRepo.findCredentialById(req.params.id);
-    if (!credential || credential.holder_deleted_at) throw new NotFoundError('Credential not found.');
+    if (!credential) throw new NotFoundError('Credential not found.');
     if (credential.holder_id !== req.user.id) {
       throw new ForbiddenError('You can only delete your own certificates.');
     }
-    const hidden = await credentialRepo.hideCredentialForHolder(credential.id, req.user.id);
-    if (!hidden) throw new NotFoundError('Credential not found.');
+    const deleted = await credentialRepo.deleteCredentialForHolder(credential.id, req.user.id);
+    if (!deleted) throw new NotFoundError('Credential not found.');
 
     await auditRepo.logEvent({
       userId: req.user.id,
-      action: 'CREDENTIAL_HIDDEN_BY_HOLDER',
+      action: 'CREDENTIAL_DELETED_BY_HOLDER',
       resourceType: 'CREDENTIAL',
-      resourceId: credential.id,
+      resourceId: deleted.id,
       result: 'SUCCESS',
-      metadata: { credentialIdentifier: credential.credential_identifier },
+      metadata: { credentialIdentifier: deleted.credential_identifier, deletedMode: 'HARD' },
     });
 
-    return sendSuccess(res, 200, 'Certificate deleted successfully.', { id: credential.id });
+    return sendSuccess(res, 200, 'Certificate permanently deleted from database.', { id: deleted.id });
   } catch (err) {
     return next(err);
   }

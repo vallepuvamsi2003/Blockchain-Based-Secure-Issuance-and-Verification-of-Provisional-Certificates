@@ -148,33 +148,21 @@ async function deleteCredential(req, res, next) {
     const existing = await credentialRepo.findCredentialById(req.params.id);
     authorizeCredentialRead(existing, req.user);
 
-    if (req.user.role === 'HOLDER') {
-      const hidden = await credentialRepo.hideCredentialForHolder(existing.id, req.user.id);
-      if (!hidden) throw new NotFoundError('Credential not found.');
-      await auditRepo.logEvent({
-        userId: req.user.id,
-        action: 'CREDENTIAL_HIDDEN_BY_HOLDER',
-        resourceType: 'CREDENTIAL',
-        resourceId: existing.id,
-        result: 'SUCCESS',
-        metadata: { credentialIdentifier: existing.credential_identifier },
-      });
-      return sendSuccess(res, 200, 'Certificate deleted successfully.', { id: existing.id });
-    }
-
-    const deleted = await credentialRepo.deleteCredential(existing.id);
+    const deleted = req.user.role === 'HOLDER'
+      ? await credentialRepo.deleteCredentialForHolder(existing.id, req.user.id)
+      : await credentialRepo.deleteCredential(existing.id);
     if (!deleted) throw new NotFoundError('Credential not found.');
 
     await auditRepo.logEvent({
       userId: req.user.id,
-      action: 'CREDENTIAL_DELETED',
+      action: req.user.role === 'HOLDER' ? 'CREDENTIAL_DELETED_BY_HOLDER' : 'CREDENTIAL_DELETED',
       resourceType: 'CREDENTIAL',
       resourceId: deleted.id,
       result: 'SUCCESS',
-      metadata: { credentialIdentifier: deleted.credential_identifier },
+      metadata: { credentialIdentifier: deleted.credential_identifier, deletedMode: 'HARD' },
     });
 
-    return sendSuccess(res, 200, 'Certificate deleted successfully.', { credential: deleted });
+    return sendSuccess(res, 200, 'Certificate permanently deleted from database.', { credential: deleted });
   } catch (err) {
     return next(err);
   }

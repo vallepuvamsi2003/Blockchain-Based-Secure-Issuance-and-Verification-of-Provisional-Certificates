@@ -51,7 +51,7 @@ export function AdminVerificationLogsPage() {
         items: prev.items.filter((item) => item.id !== deletedId),
         total: Math.max(0, prev.total - 1),
       }));
-      setSuccess('Verification log deleted.');
+      setSuccess('Verification log permanently deleted from database.');
       setDeleteTarget(null);
       await loadLogs();
     } catch (err) {
@@ -168,8 +168,8 @@ export function AdminVerificationLogsPage() {
         loading={busy}
         danger
         title="Delete Verification Log"
-        message={`Delete this verification log for ${deleteTarget?.credential_identifier || 'UNRESOLVED'}? It will no longer be displayed.`}
-        confirmLabel="Delete"
+        message={`Permanently delete this verification log for ${deleteTarget?.credential_identifier || 'UNRESOLVED'} from the database? This cannot be undone.`}
+        confirmLabel="Delete Permanently"
       />
     </div>
   );

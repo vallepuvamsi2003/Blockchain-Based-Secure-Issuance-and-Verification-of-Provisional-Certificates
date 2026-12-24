@@ -3,15 +3,15 @@ const { query, withTransaction } = require('../config/db');
 async function findCredentialById(id) {
   const res = await query(
     `SELECT c.*,
-            u_issuer.full_name AS issuer_name, u_issuer.email AS issuer_email,
-            u_holder.full_name AS holder_name, u_holder.email AS holder_email, u_holder.did AS holder_did,
+            COALESCE(u_issuer.full_name, 'Deleted User') AS issuer_name, u_issuer.email AS issuer_email,
+            COALESCE(u_holder.full_name, c.credential_claims->>'studentName', 'Deleted User') AS holder_name, u_holder.email AS holder_email, u_holder.did AS holder_did,
             i.institution_name, i.institution_code, i.address AS institution_address, i.logo_reference,
-            ct.template_name
+            COALESCE(ct.template_name, c.template_snapshot->>'certificateTitle', 'Deleted Template') AS template_name
      FROM credentials c
-     JOIN users u_issuer ON u_issuer.id = c.issuer_id
-     JOIN users u_holder ON u_holder.id = c.holder_id
+     LEFT JOIN users u_issuer ON u_issuer.id = c.issuer_id
+     LEFT JOIN users u_holder ON u_holder.id = c.holder_id
      JOIN institutions i ON i.id = c.institution_id
-     JOIN certificate_templates ct ON ct.id = c.template_id
+     LEFT JOIN certificate_templates ct ON ct.id = c.template_id
      WHERE c.id = $1`,
     [id]
   );
@@ -21,15 +21,15 @@ async function findCredentialById(id) {
 async function findCredentialByIdentifier(credentialIdentifier) {
   const res = await query(
     `SELECT c.*,
-            u_issuer.full_name AS issuer_name,
-            u_holder.full_name AS holder_name, u_holder.did AS holder_did,
+            COALESCE(u_issuer.full_name, 'Deleted User') AS issuer_name,
+            COALESCE(u_holder.full_name, c.credential_claims->>'studentName', 'Deleted User') AS holder_name, u_holder.did AS holder_did,
             i.institution_name, i.institution_code, i.address AS institution_address,
-            ct.template_name
+            COALESCE(ct.template_name, c.template_snapshot->>'certificateTitle', 'Deleted Template') AS template_name
      FROM credentials c
-     JOIN users u_issuer ON u_issuer.id = c.issuer_id
-     JOIN users u_holder ON u_holder.id = c.holder_id
+     LEFT JOIN users u_issuer ON u_issuer.id = c.issuer_id
+     LEFT JOIN users u_holder ON u_holder.id = c.holder_id
      JOIN institutions i ON i.id = c.institution_id
-     JOIN certificate_templates ct ON ct.id = c.template_id
+     LEFT JOIN certificate_templates ct ON ct.id = c.template_id
      WHERE c.credential_identifier = $1`,
     [credentialIdentifier]
   );
@@ -100,22 +100,22 @@ async function listCredentials({
   const countRes = await query(
     `SELECT COUNT(*)::int AS total
      FROM credentials c
-     JOIN users u_holder ON u_holder.id = c.holder_id
+     LEFT JOIN users u_holder ON u_holder.id = c.holder_id
      ${whereClause}`,
     params
   );
 
   const rowsRes = await query(
     `SELECT c.*,
-            u_issuer.full_name AS issuer_name,
-            u_holder.full_name AS holder_name, u_holder.email AS holder_email, u_holder.did AS holder_did,
+            COALESCE(u_issuer.full_name, 'Deleted User') AS issuer_name,
+            COALESCE(u_holder.full_name, c.credential_claims->>'studentName', 'Deleted User') AS holder_name, u_holder.email AS holder_email, u_holder.did AS holder_did,
             i.institution_name,
-            ct.template_name
+            COALESCE(ct.template_name, c.template_snapshot->>'certificateTitle', 'Deleted Template') AS template_name
      FROM credentials c
-     JOIN users u_issuer ON u_issuer.id = c.issuer_id
-     JOIN users u_holder ON u_holder.id = c.holder_id
+     LEFT JOIN users u_issuer ON u_issuer.id = c.issuer_id
+     LEFT JOIN users u_holder ON u_holder.id = c.holder_id
      JOIN institutions i ON i.id = c.institution_id
-     JOIN certificate_templates ct ON ct.id = c.template_id
+     LEFT JOIN certificate_templates ct ON ct.id = c.template_id
      ${whereClause}
      ORDER BY c.created_at DESC
      LIMIT $${idx} OFFSET $${idx + 1}`,
@@ -324,31 +324,25 @@ async function revokeCredential(id, ledgerRecord) {
 }
 
 async function deleteCredential(id) {
-  return withTransaction(async (client) => {
-    await client.query('SAVEPOINT try_hard_delete_credential');
-    try {
-      const res = await client.query(
-        `DELETE FROM credentials WHERE id = $1 AND deleted_at IS NULL RETURNING id, credential_identifier, holder_id, issuer_id`,
-        [id]
-      );
-      await client.query('RELEASE SAVEPOINT try_hard_delete_credential');
-      return res.rows[0] || null;
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT try_hard_delete_credential');
-      await client.query('RELEASE SAVEPOINT try_hard_delete_credential');
-      if (!['23503', '23001', 'P0001'].includes(error.code)) throw error;
-      const softRes = await client.query(
-        `UPDATE credentials
-         SET deleted_at = (NOW() AT TIME ZONE 'UTC'),
-             holder_deleted_at = (NOW() AT TIME ZONE 'UTC'),
-             updated_at = (NOW() AT TIME ZONE 'UTC')
-         WHERE id = $1 AND deleted_at IS NULL
-         RETURNING id, credential_identifier, holder_id, issuer_id`,
-        [id]
-      );
-      return softRes.rows[0] || null;
-    }
-  });
+  const res = await query(
+    `DELETE FROM credentials
+     WHERE id = $1
+     RETURNING id, credential_identifier, holder_id, issuer_id`,
+    [id]
+  );
+  if (res.rows.length === 0) return null;
+  return { ...res.rows[0], deletedMode: 'HARD' };
+}
+
+async function deleteCredentialForHolder(id, holderId) {
+  const res = await query(
+    `DELETE FROM credentials
+     WHERE id = $1 AND holder_id = $2
+     RETURNING id, credential_identifier, holder_id, issuer_id`,
+    [id, holderId]
+  );
+  if (res.rows.length === 0) return null;
+  return { ...res.rows[0], deletedMode: 'HARD' };
 }
 
 async function deleteBlockchainRecord(id) {
@@ -360,15 +354,7 @@ async function deleteBlockchainRecord(id) {
 }
 
 async function hideCredentialForHolder(id, holderId) {
-  const res = await query(
-    `UPDATE credentials
-     SET holder_deleted_at = (NOW() AT TIME ZONE 'UTC'),
-         updated_at = (NOW() AT TIME ZONE 'UTC')
-     WHERE id = $1 AND holder_id = $2 AND holder_deleted_at IS NULL
-     RETURNING id, credential_identifier`,
-    [id, holderId]
-  );
-  return res.rows[0] || null;
+  return deleteCredentialForHolder(id, holderId);
 }
 
 async function createBlockchainRecord({ credentialId = null, operationType, networkName, ledgerReference, operationStatus }) {
@@ -449,6 +435,7 @@ module.exports = {
   updateCredentialOfferStatus,
   revokeCredential,
   deleteCredential,
+  deleteCredentialForHolder,
   hideCredentialForHolder,
   createBlockchainRecord,
   listBlockchainRecords,

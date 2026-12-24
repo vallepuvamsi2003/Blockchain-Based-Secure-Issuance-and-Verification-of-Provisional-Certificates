@@ -32,7 +32,7 @@ async function deleteVerificationLog(req, res, next) {
   try {
     const deleted = await verificationRepo.deleteVerificationForAdmin(req.params.id);
     if (!deleted) throw new NotFoundError('Verification log not found.');
-    return sendSuccess(res, 200, 'Verification log deleted successfully.', { id: deleted.id });
+    return sendSuccess(res, 200, 'Verification log permanently deleted from database.', { id: deleted.id });
   } catch (err) {
     return next(err);
   }

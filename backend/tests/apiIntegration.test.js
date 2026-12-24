@@ -420,11 +420,32 @@ function createMockPool() {
       return { rows: [] };
     }
 
+    if (sql.startsWith('DELETE FROM credentials WHERE id = $1 AND holder_id = $2')) {
+      const idx = state.credentials.findIndex((x) => x.id === params[0] && x.holder_id === params[1]);
+      if (idx === -1) return { rows: [] };
+      const [removed] = state.credentials.splice(idx, 1);
+      return { rows: [removed] };
+    }
+
     if (sql.startsWith('DELETE FROM credentials WHERE id = $1')) {
       const idx = state.credentials.findIndex((x) => x.id === params[0]);
       if (idx === -1) return { rows: [] };
       const [removed] = state.credentials.splice(idx, 1);
       return { rows: [removed] };
+    }
+
+    if (sql.startsWith('DELETE FROM certificate_templates WHERE id = $1')) {
+      const idx = state.templates.findIndex((x) => x.id === params[0]);
+      if (idx === -1) return { rows: [] };
+      const [removed] = state.templates.splice(idx, 1);
+      return { rows: [{ id: removed.id, template_name: removed.template_name }] };
+    }
+
+    if (sql.startsWith('DELETE FROM verification_logs WHERE id = $1 AND verifier_id = $2')) {
+      const idx = state.verificationLogs.findIndex((x) => x.id === params[0] && x.verifier_id === params[1]);
+      if (idx === -1) return { rows: [] };
+      const [removed] = state.verificationLogs.splice(idx, 1);
+      return { rows: [{ id: removed.id }] };
     }
 
     if (sql.startsWith('UPDATE credentials SET holder_deleted_at')) {
@@ -466,7 +487,7 @@ function createMockPool() {
     }
 
     if (sql.startsWith('DELETE FROM users WHERE id = $1')) {
-      const idx = state.users.findIndex((u) => u.id === params[0] && !u.archived_at);
+      const idx = state.users.findIndex((u) => u.id === params[0]);
       if (idx === -1) return { rows: [] };
       const [removed] = state.users.splice(idx, 1);
       return { rows: [{ id: removed.id, full_name: removed.full_name, email: removed.email }] };
@@ -476,7 +497,7 @@ function createMockPool() {
       return { rows: [] };
     }
 
-    if (sql.includes('FROM credentials c JOIN users u_issuer') && sql.includes('WHERE c.credential_identifier = $1')) {
+    if (sql.includes('FROM credentials c LEFT JOIN users u_issuer') && sql.includes('WHERE c.credential_identifier = $1')) {
       const c = state.credentials.find((x) => x.credential_identifier === params[0]);
       if (!c) return { rows: [] };
       const holder = state.users.find((u) => u.id === c.holder_id);
@@ -497,7 +518,7 @@ function createMockPool() {
       };
     }
 
-    if (sql.includes('FROM credentials c JOIN users u_issuer') && sql.includes('WHERE c.id = $1')) {
+    if (sql.includes('FROM credentials c LEFT JOIN users u_issuer') && sql.includes('WHERE c.id = $1')) {
       const c = state.credentials.find((x) => x.id === params[0]);
       if (!c) return { rows: [] };
       const holder = state.users.find((u) => u.id === c.holder_id);
@@ -707,6 +728,30 @@ describe('End-to-End API, Auth, RBAC & Verification Workflow (Mocked DB)', () =>
       intendedRole: 'ISSUER',
     });
     assert.equal(deletedLogin.status, 401);
+
+    // Same email can be re-enrolled cleanly with updated details
+    const reCreateRes = await request(app)
+      .post('/api/v1/users')
+      .set('Cookie', adminAuth.cookie)
+      .set('X-CSRF-Token', adminAuth.csrfToken)
+      .send({
+        fullName: 'Vamsi Issuer Re-Added',
+        email: 'vamsi.test@nit.edu',
+        password: 'UpdatedUserPass!23',
+        did: '',
+        roleName: 'ISSUER',
+      });
+    assert.equal(reCreateRes.status, 201);
+    assert.equal(reCreateRes.body.data.user.full_name, 'Vamsi Issuer Re-Added');
+    assert.equal(reCreateRes.body.data.user.email, 'vamsi.test@nit.edu');
+
+    const reAddedLogin = await request(app).post('/api/v1/auth/login').send({
+      email: 'vamsi.test@nit.edu',
+      password: 'UpdatedUserPass!23',
+      intendedRole: 'ISSUER',
+    });
+    assert.equal(reAddedLogin.status, 200);
+    assert.equal(reAddedLogin.body.data.user.fullName, 'Vamsi Issuer Re-Added');
   });
 
   it('prevents challenge replay attacks on passwordless login', async () => {
@@ -956,5 +1001,48 @@ describe('End-to-End API, Auth, RBAC & Verification Workflow (Mocked DB)', () =>
     assert.equal(tamperedVerify.status, 200);
     assert.equal(tamperedVerify.body.data.verificationStatus, 'INVALID_TAMPERED');
     assert.equal(tamperedVerify.body.data.integrityStatus, 'INVALID');
+
+    // 9. Verifier permanently deletes their verification history entry
+    const verLogId = mockPool.state.verificationLogs.find((v) => v.verifier_id === verifierAuth.user.id).id;
+    const delVerRes = await request(app)
+      .delete(`/api/v1/verification/history/${verLogId}`)
+      .set('Cookie', verifierAuth.cookie)
+      .set('X-CSRF-Token', verifierAuth.csrfToken);
+    assert.equal(delVerRes.status, 200);
+    assert.equal(mockPool.state.verificationLogs.some((v) => v.id === verLogId), false);
+
+    // 10. Holder permanently deletes their credential
+    const delCredHolderRes = await request(app)
+      .delete(`/api/v1/holder/credentials/${cred.id}`)
+      .set('Cookie', holderAuth.cookie)
+      .set('X-CSRF-Token', holderAuth.csrfToken);
+    assert.equal(delCredHolderRes.status, 200);
+    assert.equal(mockPool.state.credentials.some((c) => c.id === cred.id), false);
+
+    // 11. Issuer can re-issue same credential after permanent deletion and then permanently delete template
+    const reIssueRes = await request(app)
+      .post('/api/v1/credentials/issue')
+      .set('Cookie', issuerAuth.cookie)
+      .set('X-CSRF-Token', issuerAuth.csrfToken)
+      .send({
+        templateId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        holderId: '10000000-0000-4000-8000-000000000003',
+        studentName: 'Aarav Patel',
+        rollNumber: '2022CS1042',
+        registrationNumber: 'REG-2022-88410',
+        degree: 'Bachelor of Technology',
+        branch: 'Computer Science & Engineering',
+        academicYear: '2022-2026',
+        graduationYear: 2026,
+        cgpa: 9.25,
+      });
+    assert.equal(reIssueRes.status, 201);
+
+    const delTplRes = await request(app)
+      .delete('/api/v1/templates/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+      .set('Cookie', issuerAuth.cookie)
+      .set('X-CSRF-Token', issuerAuth.csrfToken);
+    assert.equal(delTplRes.status, 200);
+    assert.equal(mockPool.state.templates.length, 0);
   });
 });

@@ -35,9 +35,9 @@ async function listTemplates({ institutionId = null, createdBy = null, search = 
   );
 
   const rowsRes = await query(
-    `SELECT ct.*, u.full_name AS created_by_name, i.institution_name
+    `SELECT ct.*, COALESCE(u.full_name, 'Deleted User') AS created_by_name, i.institution_name
      FROM certificate_templates ct
-     JOIN users u ON u.id = ct.created_by
+     LEFT JOIN users u ON u.id = ct.created_by
      JOIN institutions i ON i.id = ct.institution_id
      ${whereClause}
      ORDER BY ct.updated_at DESC
@@ -55,9 +55,9 @@ async function listTemplates({ institutionId = null, createdBy = null, search = 
 
 async function findTemplateById(id) {
   const res = await query(
-    `SELECT ct.*, u.full_name AS created_by_name, i.institution_name, i.institution_code
+    `SELECT ct.*, COALESCE(u.full_name, 'Deleted User') AS created_by_name, i.institution_name, i.institution_code
      FROM certificate_templates ct
-     JOIN users u ON u.id = ct.created_by
+     LEFT JOIN users u ON u.id = ct.created_by
      JOIN institutions i ON i.id = ct.institution_id
      WHERE ct.id = $1`,
     [id]
@@ -129,33 +129,12 @@ async function archiveTemplate(id) {
 }
 
 async function deleteTemplate(id) {
-  return withTransaction(async (client) => {
-    await client.query('SAVEPOINT try_hard_delete_template');
-    try {
-      const hardRes = await client.query(
-        `DELETE FROM certificate_templates WHERE id = $1 RETURNING id, template_name`,
-        [id]
-      );
-      await client.query('RELEASE SAVEPOINT try_hard_delete_template');
-      if (hardRes.rows.length === 0) return null;
-      return { ...hardRes.rows[0], deletedMode: 'HARD' };
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT try_hard_delete_template');
-      await client.query('RELEASE SAVEPOINT try_hard_delete_template');
-      if (!['23503', '23001', 'P0001'].includes(error.code)) throw error;
-      const hideRes = await client.query(
-        `UPDATE certificate_templates
-         SET status = 'ARCHIVED',
-             deleted_at = (NOW() AT TIME ZONE 'UTC'),
-             updated_at = (NOW() AT TIME ZONE 'UTC')
-         WHERE id = $1 AND deleted_at IS NULL
-         RETURNING id, template_name`,
-        [id]
-      );
-      if (hideRes.rows.length === 0) return null;
-      return { ...hideRes.rows[0], deletedMode: 'ARCHIVED' };
-    }
-  });
+  const hardRes = await query(
+    `DELETE FROM certificate_templates WHERE id = $1 RETURNING id, template_name`,
+    [id]
+  );
+  if (hardRes.rows.length === 0) return null;
+  return { ...hardRes.rows[0], deletedMode: 'HARD' };
 }
 
 module.exports = {

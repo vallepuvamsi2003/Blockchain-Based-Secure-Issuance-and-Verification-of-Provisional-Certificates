@@ -53,9 +53,9 @@ async function getAdminDashboardData(rangeDays = 30) {
               c.credential_claims->>'studentName' AS student_name,
               c.credential_claims->>'degree' AS degree,
               c.credential_claims->>'branch' AS branch,
-              u_issuer.full_name AS issuer_name
+              COALESCE(u_issuer.full_name, 'Deleted User') AS issuer_name
        FROM credentials c
-       JOIN users u_issuer ON u_issuer.id = c.issuer_id
+       LEFT JOIN users u_issuer ON u_issuer.id = c.issuer_id
        WHERE c.deleted_at IS NULL
        ORDER BY c.created_at DESC
        LIMIT 8`
@@ -97,9 +97,9 @@ async function getIssuerDashboardData(issuerId) {
               c.credential_claims->>'studentName' AS student_name,
               c.credential_claims->>'rollNumber' AS roll_number,
               c.credential_claims->>'degree' AS degree,
-              ct.template_name
+              COALESCE(ct.template_name, c.template_snapshot->>'certificateTitle', 'Deleted Template') AS template_name
        FROM credentials c
-       JOIN certificate_templates ct ON ct.id = c.template_id
+       LEFT JOIN certificate_templates ct ON ct.id = c.template_id
        WHERE c.issuer_id = $1 AND c.deleted_at IS NULL
        ORDER BY c.created_at DESC
        LIMIT 8`,
@@ -142,10 +142,11 @@ async function getHolderDashboardData(holderId) {
     query(
       `SELECT c.id, c.credential_identifier, c.issued_at, c.expires_at, c.credential_status, c.delivery_status,
               c.ids_offer_short_url, c.ids_offer_status,
-              c.credential_claims, c.template_snapshot, i.institution_name, ct.template_name
+              c.credential_claims, c.template_snapshot, i.institution_name,
+              COALESCE(ct.template_name, c.template_snapshot->>'certificateTitle', 'Deleted Template') AS template_name
        FROM credentials c
        JOIN institutions i ON i.id = c.institution_id
-       JOIN certificate_templates ct ON ct.id = c.template_id
+       LEFT JOIN certificate_templates ct ON ct.id = c.template_id
        WHERE c.holder_id = $1 AND c.deleted_at IS NULL AND c.holder_deleted_at IS NULL
        ORDER BY c.created_at DESC`,
       [holderId]

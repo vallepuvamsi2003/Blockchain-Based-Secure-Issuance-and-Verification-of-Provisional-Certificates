@@ -72,7 +72,7 @@ export function HolderDashboard() {
         ...prev,
         certificates: (prev.certificates || []).filter((item) => item.id !== deletedId),
       } : prev);
-      setSuccess(`Certificate ${identifier} was deleted.`);
+      setSuccess(`Certificate ${identifier} was permanently deleted from database.`);
       setDeleteTarget(null);
       load();
     } catch (err) {
@@ -317,8 +317,8 @@ export function HolderDashboard() {
         loading={sharingBusy}
         danger
         title="Delete Certificate"
-        message={`Delete ${deleteTarget?.credential_identifier || 'this certificate'} from your portal? It will no longer be displayed.`}
-        confirmLabel="Delete"
+        message={`Permanently delete ${deleteTarget?.credential_identifier || 'this certificate'} from the database? This cannot be undone.`}
+        confirmLabel="Delete Permanently"
       />
     </div>
   );

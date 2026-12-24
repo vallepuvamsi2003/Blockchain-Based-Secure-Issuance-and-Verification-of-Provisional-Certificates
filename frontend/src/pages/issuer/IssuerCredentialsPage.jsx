@@ -133,7 +133,7 @@ export function IssuerCredentialsPage({ mode = 'all' }) {
         items: prev.items.filter((item) => item.id !== deletedId),
         total: Math.max(0, prev.total - 1),
       }));
-      setSuccess(`Certificate ${identifier} was deleted.`);
+      setSuccess(`Certificate ${identifier} was permanently deleted from database.`);
       setDeleteTarget(null);
       await load();
     } catch (err) {
@@ -340,8 +340,8 @@ export function IssuerCredentialsPage({ mode = 'all' }) {
         loading={busy}
         danger
         title="Delete Certificate"
-        message={`Delete ${deleteTarget?.credential_identifier || 'this certificate'}? It will be removed and will no longer be displayed.`}
-        confirmLabel="Delete"
+        message={`Permanently delete ${deleteTarget?.credential_identifier || 'this certificate'} from the database? This cannot be undone, and the certificate can be re-issued if needed.`}
+        confirmLabel="Delete Permanently"
       />
 
       <ConfirmDialog

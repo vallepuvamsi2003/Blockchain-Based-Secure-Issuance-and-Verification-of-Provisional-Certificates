@@ -40,7 +40,7 @@ export function VerifierDashboard() {
         ...prev,
         recentVerifications: (prev.recentVerifications || []).filter((item) => item.id !== deletedId),
       } : prev);
-      setSuccess('Verification history entry deleted.');
+      setSuccess('Verification history entry permanently deleted from database.');
       setDeleteTarget(null);
       load();
     } catch (err) {
@@ -196,8 +196,8 @@ export function VerifierDashboard() {
         loading={busy}
         danger
         title="Delete Verification Entry"
-        message={`Delete this verification record for ${deleteTarget?.credential_identifier || 'UNRESOLVED'}? It will no longer be displayed.`}
-        confirmLabel="Delete"
+        message={`Permanently delete this verification record for ${deleteTarget?.credential_identifier || 'UNRESOLVED'} from the database? This cannot be undone.`}
+        confirmLabel="Delete Permanently"
       />
     </div>
   );

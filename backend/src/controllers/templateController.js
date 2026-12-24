@@ -155,14 +155,14 @@ async function deleteTemplate(req, res, next) {
 
     await auditRepo.logEvent({
       userId: req.user.id,
-      action: deleted.deletedMode === 'HARD' ? 'TEMPLATE_DELETED' : 'TEMPLATE_ARCHIVED',
+      action: 'TEMPLATE_DELETED',
       resourceType: 'TEMPLATE',
       resourceId: deleted.id,
       result: 'SUCCESS',
-      metadata: { templateName: deleted.template_name, deletedMode: deleted.deletedMode },
+      metadata: { templateName: deleted.template_name, deletedMode: 'HARD' },
     });
 
-    return sendSuccess(res, 200, 'Certificate template deleted successfully.', { template: deleted });
+    return sendSuccess(res, 200, 'Certificate template permanently deleted from database.', { template: deleted });
   } catch (err) {
     return next(err);
   }

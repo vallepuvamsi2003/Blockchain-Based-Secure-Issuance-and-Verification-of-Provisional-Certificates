@@ -338,12 +338,14 @@ async function retryCredentialDelivery(credentialId, issuerUser) {
     deliveryStatus: 'DELIVERED',
   });
 
-  await notificationRepo.createNotification({
-    userId: credential.holder_id,
-    title: 'Provisional Certificate Delivered',
-    message: `Certificate ${credential.credential_identifier} has been delivered to your holder wallet.`,
-    notificationType: 'INFO',
-  });
+  if (credential.holder_id) {
+    await notificationRepo.createNotification({
+      userId: credential.holder_id,
+      title: 'Provisional Certificate Delivered',
+      message: `Certificate ${credential.credential_identifier} has been delivered to your holder wallet.`,
+      notificationType: 'INFO',
+    });
+  }
 
   await auditRepo.logEvent({
     userId: issuerUser.id,
@@ -385,7 +387,7 @@ async function pollCredentialOfferStatus(credentialId, issuerUser) {
     idsOfferStatus: externalStatus,
   });
 
-  if (delivered && credential.delivery_status !== 'DELIVERED') {
+  if (delivered && credential.delivery_status !== 'DELIVERED' && credential.holder_id) {
     await notificationRepo.createNotification({
       userId: credential.holder_id,
       title: 'Provisional Certificate Delivered',
@@ -417,12 +419,14 @@ async function revokeCredential(credentialId, reason, issuerUser) {
     operationStatus: revResult.operationStatus,
   });
 
-  await notificationRepo.createNotification({
-    userId: credential.holder_id,
-    title: 'Provisional Certificate Revoked',
-    message: `Certificate ${credential.credential_identifier} was revoked. Reason: ${reason || 'Administrative revocation'}.`,
-    notificationType: 'WARNING',
-  });
+  if (credential.holder_id) {
+    await notificationRepo.createNotification({
+      userId: credential.holder_id,
+      title: 'Provisional Certificate Revoked',
+      message: `Certificate ${credential.credential_identifier} was revoked. Reason: ${reason || 'Administrative revocation'}.`,
+      notificationType: 'WARNING',
+    });
+  }
 
   await auditRepo.logEvent({
     userId: issuerUser.id,

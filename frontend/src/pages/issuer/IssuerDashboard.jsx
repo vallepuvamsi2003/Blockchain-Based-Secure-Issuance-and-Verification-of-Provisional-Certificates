@@ -46,7 +46,7 @@ export function IssuerDashboard() {
         ...prev,
         recentCertificates: (prev.recentCertificates || []).filter((item) => item.id !== deletedId),
       } : prev);
-      setSuccess(`Certificate ${identifier} was deleted.`);
+      setSuccess(`Certificate ${identifier} was permanently deleted from database.`);
       setDeleteTarget(null);
       await loadDashboard();
     } catch (err) {
@@ -68,7 +68,7 @@ export function IssuerDashboard() {
         ...prev,
         recentTemplates: (prev.recentTemplates || []).filter((item) => item.id !== deletedId),
       } : prev);
-      setSuccess(`Deleted template "${name}".`);
+      setSuccess(`Permanently deleted template "${name}" from database.`);
       setDeleteTemplateTarget(null);
       await loadDashboard();
     } catch (err) {
@@ -236,8 +236,8 @@ export function IssuerDashboard() {
         loading={busy}
         danger
         title="Delete Certificate"
-        message={`Delete ${deleteTarget?.credential_identifier || 'this certificate'}? It will be removed and will no longer be displayed.`}
-        confirmLabel="Delete"
+        message={`Permanently delete ${deleteTarget?.credential_identifier || 'this certificate'} from the database? This cannot be undone.`}
+        confirmLabel="Delete Permanently"
       />
       <ConfirmDialog
         open={Boolean(deleteTemplateTarget)}
@@ -246,8 +246,8 @@ export function IssuerDashboard() {
         loading={busy}
         danger
         title="Delete Certificate Template"
-        message={`Delete "${deleteTemplateTarget?.template_name || 'this template'}"? It will be removed and will no longer be displayed.`}
-        confirmLabel="Delete"
+        message={`Permanently delete "${deleteTemplateTarget?.template_name || 'this template'}" from the database? This cannot be undone. Issued certificates retain their snapshot.`}
+        confirmLabel="Delete Permanently"
       />
     </div>
   );

@@ -318,27 +318,24 @@ async function updateUserStatus(req, res, next) {
   }
 }
 
-async function archiveUser(req, res, next) {
+async function deleteUser(req, res, next) {
   try {
     if (req.params.id === req.user.id) {
       throw new BadRequestError('Administrators cannot delete their own active account.');
     }
     const deleted = await userRepo.deleteUser(req.params.id);
-    if (!deleted) throw new NotFoundError('Active user not found.');
+    if (!deleted) throw new NotFoundError('User not found.');
 
-    if (deleted.deletedMode === 'ARCHIVED') {
-      await sessionRepo.revokeAllUserSessions(deleted.id);
-    }
     await auditRepo.logEvent({
       userId: req.user.id,
-      action: deleted.deletedMode === 'HARD' ? 'USER_DELETED' : 'USER_ARCHIVED',
+      action: 'USER_DELETED',
       resourceType: 'USER',
       resourceId: deleted.id,
       result: 'SUCCESS',
-      metadata: { email: deleted.email, deletedMode: deleted.deletedMode },
+      metadata: { email: deleted.email, deletedMode: 'HARD' },
     });
 
-    return sendSuccess(res, 200, 'User deleted successfully.', { user: deleted });
+    return sendSuccess(res, 200, 'User permanently deleted from database.', { user: deleted });
   } catch (err) {
     return next(err);
   }
@@ -397,7 +394,8 @@ module.exports = {
   updateUser,
   updateUserRole,
   updateUserStatus,
-  archiveUser,
+  deleteUser,
+  archiveUser: deleteUser,
   listRoles,
   getInstitution,
   updateInstitution,
