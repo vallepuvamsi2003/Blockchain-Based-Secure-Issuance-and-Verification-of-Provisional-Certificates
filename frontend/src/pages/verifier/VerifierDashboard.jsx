@@ -6,7 +6,7 @@ import { DashboardHeroBanner } from '../../components/common/DashboardPrimitives
 import { DataTable } from '../../components/common/DataTable';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { ConfirmDialog } from '../../components/common/Modal';
-import { IconAlert, IconDocumentCheck, IconLink, IconQr, IconShield, IconTrash } from '../../components/common/Icons';
+import { IconAlert, IconDocumentCheck, IconQr, IconShare, IconShield, IconTrash } from '../../components/common/Icons';
 
 export function VerifierDashboard() {
   const [data, setData] = useState(null);
@@ -63,8 +63,8 @@ export function VerifierDashboard() {
         description="Validate issuer DIDs, Ed25519/Indy signatures, SHA-256 digests, expiration windows, and revocation registries in real time."
         showIllustration={false}
         actions={
-          <Link to="/verifier/scan" className="pc-btn pc-btn-coral px-5 py-2.5 text-sm inline-flex items-center">
-            Scan QR Code
+          <Link to="/verifier/verify" className="pc-btn pc-btn-coral px-5 py-2.5 text-sm inline-flex items-center">
+            Verify Certificate
           </Link>
         }
       />
@@ -115,26 +115,33 @@ export function VerifierDashboard() {
               </p>
             </div>
           </div>
-          <Link to="/verifier/scan" className="pc-btn pc-btn-coral w-full text-center py-2.5 text-sm">
-            Open QR Code Scanner
+          <Link to="/verifier/verify" className="pc-btn pc-btn-coral w-full text-center py-2.5 text-sm">
+            Open Certificate Verifier
           </Link>
         </div>
 
         <div className="card-surface card-interactive p-6 flex flex-col justify-between space-y-5">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-[16px] bg-[#DCF5EE] text-[#0D3B3D] flex items-center justify-center shrink-0">
-              <IconLink className="w-6 h-6" />
+              <IconShare className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="font-display text-[17px] font-bold text-[#0D2B2C]">Verify Using Deep Link</h3>
+              <div className="flex items-center gap-2">
+                <h3 className="font-display text-[17px] font-bold text-[#0D2B2C]">Student Verification Requests</h3>
+                {stats.pending_requests > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#FF6B4A] text-[#0D2B2C] text-[11px] font-bold">
+                    {stats.pending_requests} Pending
+                  </span>
+                )}
+              </div>
               <p className="text-sm text-[#5F7A78] mt-1">
-                Enter an authorized deep link URL or sharing token provided by a graduating student to inspect
-                authenticity and revocation status.
+                Review and approve certificate details submitted by students, then verify by Credential ID to generate a
+                QR code.
               </p>
             </div>
           </div>
-          <Link to="/verifier/deep-link" className="pc-btn pc-btn-teal w-full text-center py-2.5 text-sm">
-            Verify Deep Link
+          <Link to="/verifier/requests" className="pc-btn pc-btn-teal w-full text-center py-2.5 text-sm">
+            Review Verification Requests
           </Link>
         </div>
       </div>
@@ -151,7 +158,7 @@ export function VerifierDashboard() {
           loading={loading}
           rows={data?.recentVerifications || []}
           emptyTitle="No verifications yet"
-          emptyDescription="Scan a QR code or enter a deep link to verify your first certificate."
+          emptyDescription="Scan a QR code, enter a credential ID, or approve a student verification request."
           columns={[
             {
               key: 'credential_identifier',

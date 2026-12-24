@@ -65,7 +65,7 @@ export function IssueCertificatePage() {
             motherName: '',
             rollNumber: h.roll_number || '',
             hallTicketNumber: h.roll_number || '',
-            aadhaarLastFour: '',
+            aadhaarLastFour: h.aadhaar_last_four || '',
             registrationNumber: h.registration_number || '',
             degree: h.degree || prev.degree,
             branch: h.branch || prev.branch,
@@ -104,7 +104,7 @@ export function IssueCertificatePage() {
         motherName: '',
         rollNumber: h.roll_number || '',
         hallTicketNumber: h.roll_number || '',
-        aadhaarLastFour: '',
+        aadhaarLastFour: h.aadhaar_last_four || '',
         registrationNumber: h.registration_number || '',
         degree: h.degree || prev.degree,
         branch: h.branch || prev.branch,
@@ -127,6 +127,7 @@ export function IssueCertificatePage() {
         templateId,
         holderId,
         ...form,
+        rollNumber: form.hallTicketNumber.trim() || form.rollNumber,
         graduationYear: Number(form.graduationYear),
         cgpa: Number(form.cgpa),
         validityMonths: Number(form.validityMonths),
@@ -152,7 +153,7 @@ export function IssueCertificatePage() {
     <div className="space-y-[18px]">
       <PageHeader
         title="Issue Provisional Certificate"
-        description="Compute canonical SHA-256 hash, sign via Hyperledger Indy IDS infrastructure, and deliver to student holder."
+        description="Compute canonical SHA-256 hash, sign via Hyperledger Indy IDS infrastructure, and deliver to student."
       />
 
       {error && <AlertBanner type="error" message={error} onDismiss={() => setError('')} />}
@@ -204,14 +205,14 @@ export function IssueCertificatePage() {
           </div>
 
           <div>
-            <label className="block mb-1.5">Registered Student (Holder)</label>
+            <label className="block mb-1.5">Registered Student</label>
             <select
               required
               value={holderId}
               onChange={(e) => handleHolderChange(e.target.value)}
               className="pc-input w-full px-3.5 py-2"
             >
-              {holders.length === 0 && <option value="">No registered holders available</option>}
+              {holders.length === 0 && <option value="">No registered students available</option>}
               {holders.map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.full_name} ({h.email}){h.roll_number ? ` — ${h.roll_number}` : ''}{h.account_status !== 'ACTIVE' ? ` [${h.account_status}]` : ''}
@@ -220,7 +221,7 @@ export function IssueCertificatePage() {
             </select>
             {holders.find((h) => h.id === holderId)?.account_status && holders.find((h) => h.id === holderId)?.account_status !== 'ACTIVE' && (
               <p className="mt-1 text-xs text-[#C2401F]">
-                This holder account is currently inactive. Ask an administrator to activate it before issuing.
+                This student account is currently inactive. Ask an administrator to activate it before issuing.
               </p>
             )}
           </div>
@@ -256,8 +257,9 @@ export function IssueCertificatePage() {
             <div>
               <label className="block mb-1.5">Hall Ticket No.</label>
               <input
+                required
                 value={form.hallTicketNumber}
-                onChange={(e) => setForm({ ...form, hallTicketNumber: e.target.value })}
+                onChange={(e) => setForm({ ...form, hallTicketNumber: e.target.value, rollNumber: e.target.value })}
                 placeholder="e.g. 22X51A0501"
                 className="pc-input w-full px-3.5 py-2"
               />
@@ -270,33 +272,6 @@ export function IssueCertificatePage() {
                 value={form.aadhaarLastFour}
                 onChange={(e) => setForm({ ...form, aadhaarLastFour: e.target.value.replace(/\D/g, '').slice(0, 4) })}
                 placeholder="1234"
-                className="pc-input w-full px-3.5 py-2"
-              />
-            </div>
-            <div>
-              <label className="block mb-1.5">Exam Month &amp; Year</label>
-              <input
-                value={form.examMonthYear}
-                onChange={(e) => setForm({ ...form, examMonthYear: e.target.value })}
-                placeholder="e.g. May, 2026"
-                className="pc-input w-full px-3.5 py-2"
-              />
-            </div>
-            <div>
-              <label className="block mb-1.5">Classification</label>
-              <input
-                value={form.classification}
-                onChange={(e) => setForm({ ...form, classification: e.target.value })}
-                placeholder="e.g. First Class with Distinction"
-                className="pc-input w-full px-3.5 py-2"
-              />
-            </div>
-            <div>
-              <label className="block mb-1.5">Roll Number</label>
-              <input
-                required
-                value={form.rollNumber}
-                onChange={(e) => setForm({ ...form, rollNumber: e.target.value })}
                 className="pc-input w-full px-3.5 py-2"
               />
             </div>

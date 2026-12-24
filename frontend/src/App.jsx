@@ -41,6 +41,7 @@ import {
 import { VerifierDashboard } from './pages/verifier/VerifierDashboard';
 import { VerifierVerifyPage } from './pages/verifier/VerifierVerifyPage';
 import { VerifierHistoryPage } from './pages/verifier/VerifierHistoryPage';
+import { VerifierRequestsPage } from './pages/verifier/VerifierRequestsPage';
 
 import { ProfilePage } from './pages/common/ProfilePage';
 import { NotificationsPage } from './pages/common/NotificationsPage';
@@ -109,7 +110,7 @@ export default function App() {
         <Route path="profile" element={<ProfilePage />} />
       </Route>
 
-      {/* Holder Portal */}
+      {/* Student Portal */}
       <Route
         path="/holder"
         element={
@@ -139,7 +140,7 @@ export default function App() {
         <Route index element={<VerifierDashboard />} />
         <Route path="verify" element={<VerifierVerifyPage defaultTab="presentation" />} />
         <Route path="scan" element={<VerifierVerifyPage defaultTab="qr" />} />
-        <Route path="deep-link" element={<VerifierVerifyPage defaultTab="link" />} />
+        <Route path="requests" element={<VerifierRequestsPage />} />
         <Route path="history" element={<VerifierHistoryPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="profile" element={<ProfilePage />} />

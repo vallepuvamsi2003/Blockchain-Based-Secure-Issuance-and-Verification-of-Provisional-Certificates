@@ -186,7 +186,6 @@ export function AdminFailedVerificationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [repeatedAlert, setRepeatedAlert] = useState('');
   const [selected, setSelected] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -203,15 +202,6 @@ export function AdminFailedVerificationsPage() {
 
       const res = await api.get(`/logs/failed-verifications?${params}`);
       setData(res.data);
-      const repeated = res.data.repeatedFailures || [];
-      if (repeated.length > 0) {
-        const summary = repeated
-          .map((rf) => `${rf.credential_identifier}: ${rf.attempt_count} failed attempts`)
-          .join(' • ');
-        setRepeatedAlert(`Repeated failure alert (last 7 days): ${summary}`);
-      } else {
-        setRepeatedAlert('');
-      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -270,14 +260,6 @@ export function AdminFailedVerificationsPage() {
 
       {error && <AlertBanner type="error" message={error} onDismiss={() => setError('')} />}
       {success && <AlertBanner type="success" message={success} onDismiss={() => setSuccess('')} />}
-      {repeatedAlert && (
-        <AlertBanner
-          type="warning"
-          message={repeatedAlert}
-          duration={5000}
-          onDismiss={() => setRepeatedAlert('')}
-        />
-      )}
 
       <div className="card-surface overflow-hidden">
         <div className="p-5 border-b border-[#D6E5E0] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">

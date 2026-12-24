@@ -147,7 +147,7 @@ export function IssuerCredentialsPage({ mode = 'all' }) {
     all: { title: 'Issued Certificates', desc: 'View, inspect, and manage provisional credentials you issued.' },
     delivery: {
       title: 'Credential Delivery Management',
-      desc: 'Monitor pending deliveries and retry failed holder deliveries.',
+      desc: 'Monitor pending deliveries and retry failed student deliveries.',
     },
     revocation: {
       title: 'Revocation Management',
@@ -314,7 +314,7 @@ export function IssuerCredentialsPage({ mode = 'all' }) {
             )}
             <div className="space-y-1">
               <p className="font-semibold text-[#0D2B2C]">
-                Scan this offer with the Holder's e-IDStack wallet and approve the credential.
+                Scan this offer with the Student's e-IDStack wallet and approve the credential.
               </p>
               <p className="text-sm text-[#5F7A78]">
                 Delivery status: <strong>{offerTarget.delivery_status}</strong>

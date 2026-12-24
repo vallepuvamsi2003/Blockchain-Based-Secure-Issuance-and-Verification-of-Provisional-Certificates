@@ -2,7 +2,7 @@ const PDFDocument = require('pdfkit');
 const QRCode = require('qrcode');
 
 const FIELD_LABELS = [
-  ['rollNumber', 'Roll Number'],
+  ['hallTicketNumber', 'Hall Ticket No.'],
   ['registrationNumber', 'Registration Number'],
   ['degree', 'Degree'],
   ['branch', 'Specialization'],
@@ -11,14 +11,12 @@ const FIELD_LABELS = [
   ['cgpa', 'Final CGPA'],
   ['issueDate', 'Date of Issue'],
   ['validityPeriod', 'Validity'],
+  ['aadhaarLastFour', 'Aadhaar Last 4 Digits'],
 ];
 
 const EXTRA_DETAIL_LABELS = [
   ['fatherName', "Father's Name"],
   ['motherName', "Mother's Name"],
-  ['hallTicketNumber', 'Hall Ticket No.'],
-  ['examMonthYear', 'Exam Month & Year'],
-  ['classification', 'Classification'],
 ];
 
 function imageBuffer(dataUrl) {
@@ -29,7 +27,10 @@ function imageBuffer(dataUrl) {
 function enabledFields(template) {
   if (!Array.isArray(template.fields)) return FIELD_LABELS;
   return FIELD_LABELS.filter(([key]) =>
-    template.fields.includes(key) || (key === 'issueDate' && template.fields.includes('issuanceDate'))
+    key === 'aadhaarLastFour' ||
+    template.fields.includes(key) ||
+    (key === 'hallTicketNumber' && template.fields.includes('rollNumber')) ||
+    (key === 'issueDate' && template.fields.includes('issuanceDate'))
   );
 }
 
@@ -127,7 +128,7 @@ async function generateCertificatePdfBuffer(credential, verificationUrl) {
 
     // Details Section — cleanly below the content with generous whitespace
     const values = {
-      rollNumber: claims.rollNumber || '-',
+      hallTicketNumber: claims.hallTicketNumber || claims.rollNumber || '-',
       registrationNumber: claims.registrationNumber || '-',
       degree: claims.degree || '-',
       branch: claims.branch || '-',
@@ -140,9 +141,7 @@ async function generateCertificatePdfBuffer(credential, verificationUrl) {
         : 'No expiration',
       fatherName: claims.fatherName || '',
       motherName: claims.motherName || '',
-      hallTicketNumber: claims.hallTicketNumber || '',
-      examMonthYear: claims.examMonthYear || '',
-      classification: claims.classification || '',
+      aadhaarLastFour: claims.aadhaarLastFour || '',
     };
 
     const extras = EXTRA_DETAIL_LABELS.filter(([key]) => Boolean(String(values[key] || '').trim()));

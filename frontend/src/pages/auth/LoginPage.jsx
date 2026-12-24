@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../services/api';
-import { ROLE_HOME_ROUTES, useAuth } from '../../context/AuthContext';
+import { formatRoleLabel, ROLE_HOME_ROUTES, useAuth } from '../../context/AuthContext';
 import { AlertBanner } from '../../components/common/Toast';
 import { IconCheck, IconEye, IconEyeOff, IconKey, IconShield } from '../../components/common/Icons';
 
 const ROLE_OPTIONS = [
   { value: 'ADMIN', label: 'Admin', desc: 'Institution admin' },
   { value: 'ISSUER', label: 'Issuer', desc: 'Exam cell issuer' },
-  { value: 'HOLDER', label: 'Holder', desc: 'Student portal' },
+  { value: 'HOLDER', label: 'Student', desc: 'Student portal' },
   { value: 'VERIFIER', label: 'Verifier', desc: 'Credential verifier' },
 ];
 
@@ -23,7 +23,7 @@ const SECURITY_FEATURES = [
   },
   {
     title: 'Strict Server-Side RBAC Isolation',
-    detail: 'Dedicated portal sessions and CSRF validation for Admin, Issuer, Holder, and Verifier.',
+    detail: 'Dedicated portal sessions and CSRF validation for Admin, Issuer, Student, and Verifier.',
   },
 ];
 
@@ -126,7 +126,7 @@ export function LoginPage() {
               Provisional Certificate Portal
             </h2>
             <p className="text-[#CFE9E2] text-[15px] leading-relaxed">
-              Sign in with your enrolled email address and password to access your Admin, Issuer, Holder,
+              Sign in with your enrolled email address and password to access your Admin, Issuer, Student,
               or Verifier workspace.
             </p>
           </div>
@@ -248,7 +248,7 @@ export function LoginPage() {
               className="pc-btn pc-btn-coral w-full py-3.5 px-5 flex items-center justify-center gap-2 disabled:opacity-60"
             >
               <IconKey className="w-4 h-4" />
-              {loading ? 'Signing In...' : `Sign In as ${intendedRole.charAt(0) + intendedRole.slice(1).toLowerCase()}`}
+              {loading ? 'Signing In...' : `Sign In as ${formatRoleLabel(intendedRole, { titleCase: true })}`}
             </button>
           </form>
         </div>

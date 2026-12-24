@@ -75,13 +75,12 @@ export function CredentialPresentationPage() {
           </div>
         </div>
         <p className="text-[15px] text-[#5F7A78] leading-relaxed">
-          Holders can share their provisional certificates safely without exposing personal data in URLs or QR payloads.
-          Generate a single-purpose QR code or deep link from your Holder portal, or submit a verifiable presentation
-          directly to an authorized Verifier.
+          Students can share their provisional certificates safely by submitting a verification request to an authorized
+          Verifier. Once approved, the Verifier validates the Credential ID and generates the verification QR code.
         </p>
         <div className="pt-2 flex flex-wrap gap-3">
           <Link to="/login?role=HOLDER" className="pc-btn pc-btn-coral px-5 py-2.5 text-sm inline-flex items-center">
-            Holder Login
+            Student Login
           </Link>
           <Link to="/login?role=VERIFIER" className="pc-btn pc-btn-secondary px-5 py-2.5 text-sm inline-flex items-center">
             Verifier Login

@@ -386,7 +386,7 @@ async function verifyBySharingToken({ token, verifierId, verificationMethod }) {
       integrityStatus: 'UNCHECKED',
       expirationStatus: 'EXPIRED',
       revocationStatus: 'UNCHECKED',
-      failureReason: share.is_active ? 'Certificate sharing link has expired.' : 'Certificate sharing link was revoked by the holder.',
+      failureReason: share.is_active ? 'Certificate sharing link has expired.' : 'Certificate sharing link was revoked by the student.',
       failureCategory: 'EXPIRED_SHARING_LINK',
       steps: buildSteps({ resolving: 'failed' }),
     });

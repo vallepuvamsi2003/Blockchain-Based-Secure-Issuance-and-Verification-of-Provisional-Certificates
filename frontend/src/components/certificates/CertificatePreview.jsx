@@ -1,7 +1,7 @@
 import React from 'react';
 
 const CERTIFICATE_FIELDS = [
-  { key: 'rollNumber', label: 'Roll Number' },
+  { key: 'hallTicketNumber', label: 'Hall Ticket No.' },
   { key: 'registrationNumber', label: 'Registration Number' },
   { key: 'degree', label: 'Degree' },
   { key: 'branch', label: 'Specialization' },
@@ -10,19 +10,17 @@ const CERTIFICATE_FIELDS = [
   { key: 'cgpa', label: 'Final CGPA' },
   { key: 'issueDate', label: 'Date of Issue' },
   { key: 'validityPeriod', label: 'Validity' },
+  { key: 'aadhaarLastFour', label: 'Aadhaar Last 4 Digits' },
 ];
 
 const EXTRA_DETAIL_FIELDS = [
   { key: 'fatherName', label: "Father's Name" },
   { key: 'motherName', label: "Mother's Name" },
-  { key: 'hallTicketNumber', label: 'Hall Ticket No.' },
-  { key: 'examMonthYear', label: 'Exam Month & Year' },
-  { key: 'classification', label: 'Classification' },
 ];
 
 const SAMPLE_VALUES = {
   studentName: 'Sample Student',
-  rollNumber: 'SAMPLE-ROLL-001',
+  hallTicketNumber: 'SAMPLE-HT-001',
   registrationNumber: 'SAMPLE-REG-001',
   degree: 'Bachelor of Technology',
   branch: 'Engineering',
@@ -31,6 +29,7 @@ const SAMPLE_VALUES = {
   cgpa: '—',
   issueDate: 'DD/MM/YYYY',
   validityPeriod: 'As specified by institution',
+  aadhaarLastFour: '—',
 };
 
 function CertificateImage({ src, alt, className }) {
@@ -48,8 +47,10 @@ export function CertificatePreview({
   const safeStudent = student || {};
   const visibleFields = CERTIFICATE_FIELDS.filter(
     ({ key }) =>
+      key === 'aadhaarLastFour' ||
       !Array.isArray(config.fields) ||
       config.fields.includes(key) ||
+      (key === 'hallTicketNumber' && config.fields.includes('rollNumber')) ||
       (key === 'issueDate' && config.fields.includes('issuanceDate'))
   );
   const optionalExtras = EXTRA_DETAIL_FIELDS.filter(({ key }) =>
@@ -60,6 +61,8 @@ export function CertificatePreview({
   const values = {
     ...SAMPLE_VALUES,
     ...safeStudent,
+    hallTicketNumber: safeStudent.hallTicketNumber || safeStudent.rollNumber || SAMPLE_VALUES.hallTicketNumber,
+    aadhaarLastFour: safeStudent.aadhaarLastFour || SAMPLE_VALUES.aadhaarLastFour,
     validityPeriod:
       Number(config.validityMonths ?? 12) > 0
         ? `${config.validityMonths ?? 12} months`

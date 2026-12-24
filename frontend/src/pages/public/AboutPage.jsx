@@ -31,8 +31,8 @@ export function AboutPage() {
         <div className="card-surface card-interactive p-6 space-y-3">
           <h2 className="font-display text-[17px] font-bold text-[#0D2B2C]">Four Isolated Portals</h2>
           <p className="text-[15px] text-[#5F7A78] leading-relaxed">
-            Strict Role-Based Access Control separates Institution Administrators, Examination Cell Issuers, Student
-            Holders, and External Verifiers. Every API endpoint enforces session authentication, CSRF protection, and
+            Strict Role-Based Access Control separates Institution Administrators, Examination Cell Issuers, Students,
+            and External Verifiers. Every API endpoint enforces session authentication, CSRF protection, and
             server-side role and ownership validation.
           </p>
         </div>
@@ -52,7 +52,7 @@ export function HowItWorksPage() {
     {
       title: '1. Passwordless VC Authentication',
       detail:
-        'Every Admin, Issuer, Holder, and Verifier authenticates without passwords by signing a single-use cryptographic challenge from the backend.',
+        'Every Admin, Issuer, Student, and Verifier authenticates without passwords by signing a single-use cryptographic challenge from the backend.',
     },
     {
       title: '2. Reusable Versioned Certificate Templates',
@@ -65,7 +65,7 @@ export function HowItWorksPage() {
         'Student academic claims are canonically hashed with SHA-256, signed via the IDS credential infrastructure, and anchored against BCovrin schema and credential definition references.',
     },
     {
-      title: '4. Holder Wallet & High-Entropy Sharing',
+      title: '4. Student Wallet & Verification Requests',
       detail:
         'Students download human-readable PDFs or generate time-limited, revocable QR codes and deep links containing opaque tokens with zero PII in the URL.',
     },

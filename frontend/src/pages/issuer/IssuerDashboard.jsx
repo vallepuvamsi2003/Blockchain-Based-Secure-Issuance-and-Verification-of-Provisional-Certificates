@@ -125,7 +125,7 @@ export function IssuerDashboard() {
           index={2}
           title="Pending Delivery"
           value={stats.pending_delivery}
-          subtitle="Awaiting holder delivery"
+          subtitle="Awaiting student delivery"
           icon={<IconShare className="w-5 h-5" />}
           accent="coral"
         />

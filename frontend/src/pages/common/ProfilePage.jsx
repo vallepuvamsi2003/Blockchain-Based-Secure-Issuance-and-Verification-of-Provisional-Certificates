@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
+import { formatRoleLabel } from '../../context/AuthContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { AlertBanner } from '../../components/common/Toast';
 import { PageHeader, SectionCard } from '../../components/common/DashboardPrimitives';
@@ -42,7 +43,7 @@ export function ProfilePage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
             <div className="p-4 rounded-[14px] bg-[#EEF5F2] border border-[#D6E5E0]">
               <span className="text-xs font-semibold text-[#5F7A78] block">Assigned Role</span>
-              <span className="font-display font-bold text-[#0D2B2C] mt-0.5 block">{profile.role_name}</span>
+              <span className="font-display font-bold text-[#0D2B2C] mt-0.5 block">{formatRoleLabel(profile.role_name)}</span>
             </div>
             <div className="p-4 rounded-[14px] bg-[#EEF5F2] border border-[#D6E5E0]">
               <span className="text-xs font-semibold text-[#5F7A78] block">Institution</span>

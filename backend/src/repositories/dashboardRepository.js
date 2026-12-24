@@ -136,7 +136,8 @@ async function getHolderDashboardData(holderId) {
         (SELECT COUNT(*)::int FROM credentials WHERE holder_id = $1 AND deleted_at IS NULL AND holder_deleted_at IS NULL) AS total_certificates,
         (SELECT COUNT(*)::int FROM credentials WHERE holder_id = $1 AND deleted_at IS NULL AND holder_deleted_at IS NULL AND credential_status IN ('ISSUED', 'DELIVERED') AND (expires_at IS NULL OR expires_at > (NOW() AT TIME ZONE 'UTC'))) AS active_certificates,
         (SELECT COUNT(*)::int FROM credentials WHERE holder_id = $1 AND deleted_at IS NULL AND holder_deleted_at IS NULL AND (credential_status = 'EXPIRED' OR (expires_at IS NOT NULL AND expires_at <= (NOW() AT TIME ZONE 'UTC')))) AS expired_certificates,
-        (SELECT COUNT(*)::int FROM credential_shares WHERE holder_id = $1 AND is_active = TRUE AND expires_at > (NOW() AT TIME ZONE 'UTC')) AS active_sharing_links`,
+        (SELECT COUNT(*)::int FROM verification_requests WHERE holder_id = $1) AS verification_requests,
+        (SELECT COUNT(*)::int FROM verification_requests WHERE holder_id = $1 AND status = 'PENDING') AS pending_requests`,
       [holderId]
     ),
     query(
@@ -170,7 +171,7 @@ async function getHolderDashboardData(holderId) {
 }
 
 async function getVerifierDashboardData(verifierId) {
-  const [statsRes, historyRes] = await Promise.all([
+  const [statsRes, historyRes, reqStatsRes] = await Promise.all([
     query(
       `SELECT
         COUNT(*)::int AS total_verifications,
@@ -194,10 +195,22 @@ async function getVerifierDashboardData(verifierId) {
        LIMIT 10`,
       [verifierId]
     ),
+    query(
+      `SELECT
+        COUNT(*) FILTER (WHERE status = 'PENDING')::int AS pending_requests,
+        COUNT(*) FILTER (WHERE status = 'APPROVED')::int AS approved_requests
+       FROM verification_requests
+       WHERE verifier_id = $1`,
+      [verifierId]
+    ),
   ]);
 
   return {
-    stats: statsRes.rows[0],
+    stats: {
+      ...statsRes.rows[0],
+      pending_requests: reqStatsRes.rows[0]?.pending_requests || 0,
+      approved_requests: reqStatsRes.rows[0]?.approved_requests || 0,
+    },
     recentVerifications: historyRes.rows,
   };
 }

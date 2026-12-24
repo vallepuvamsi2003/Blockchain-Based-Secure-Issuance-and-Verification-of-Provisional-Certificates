@@ -11,7 +11,6 @@ import {
   IconCertificate,
   IconDocumentCheck,
   IconDownload,
-  IconQr,
   IconShare,
   IconTrash,
 } from '../../components/common/Icons';
@@ -22,7 +21,6 @@ export function HolderDashboard() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [selectedCert, setSelectedCert] = useState(null);
-  const [shareModal, setShareModal] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [sharingBusy, setSharingBusy] = useState(false);
 
@@ -38,27 +36,6 @@ export function HolderDashboard() {
   useEffect(() => {
     load();
   }, []);
-
-  const handleQuickShare = async (cert, method) => {
-    setSharingBusy(true);
-    setError('');
-    try {
-      const res = await api.post(`/holder/credentials/${cert.id}/share`, {
-        sharingMethod: method,
-        expiresInMinutes: 60,
-      });
-      if (method === 'DEEP_LINK' && navigator.clipboard) {
-        await navigator.clipboard.writeText(res.data.deepLink).catch(() => {});
-        setSuccess(`Sharing deep link copied to clipboard for ${cert.credential_identifier}.`);
-      }
-      setShareModal({ cert, shareData: res.data });
-      load();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSharingBusy(false);
-    }
-  };
 
   const handleDeleteCert = async () => {
     if (!deleteTarget) return;
@@ -93,7 +70,7 @@ export function HolderDashboard() {
       <DashboardHeroBanner
         badge="Student Verifiable Credential Wallet"
         title="My Academic Credentials"
-        description="View issued provisional certificates, download official PDF representations, and share securely via QR or deep link."
+        description="View issued provisional certificates, download official PDF representations, and request verification from an authorized verifier."
         showIllustration={false}
         actions={
           <Link to="/holder/share" className="pc-btn pc-btn-coral px-5 py-2.5 text-sm inline-flex items-center">
@@ -126,8 +103,8 @@ export function HolderDashboard() {
         />
         <StatCard
           index={3}
-          title="Active Sharing Links"
-          value={stats.active_sharing_links}
+          title="Verification Requests"
+          value={stats.verification_requests ?? 0}
           icon={<IconShare className="w-5 h-5" />}
           accent="mint"
         />
@@ -223,24 +200,12 @@ export function HolderDashboard() {
                     </a>
                   )}
                   {cert.credential_status !== 'REVOKED' && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={sharingBusy}
-                        onClick={() => handleQuickShare(cert, 'QR_CODE')}
-                        className="pc-btn pc-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
-                      >
-                        <IconQr className="w-3.5 h-3.5" /> Generate QR
-                      </button>
-                      <button
-                        type="button"
-                        disabled={sharingBusy}
-                        onClick={() => handleQuickShare(cert, 'DEEP_LINK')}
-                        className="pc-btn px-3.5 py-2 text-xs bg-[#DCF5EE] text-[#0B7A60] border border-[#7FD8C4]/50 hover:bg-[#c8efe4]"
-                      >
-                        Copy Link
-                      </button>
-                    </>
+                    <Link
+                      to={`/holder/share?credentialId=${cert.id}`}
+                      className="pc-btn px-3.5 py-2 text-xs bg-[#DCF5EE] text-[#0B7A60] border border-[#7FD8C4]/50 hover:bg-[#c8efe4]"
+                    >
+                      Request Verification
+                    </Link>
                   )}
                   <Link
                     to={`/holder/certificates/${cert.id}`}
@@ -282,34 +247,6 @@ export function HolderDashboard() {
         )}
       </Modal>
 
-      <Modal open={Boolean(shareModal)} onClose={() => setShareModal(null)} title="Secure Certificate Share Token">
-        {shareModal && (
-          <div className="space-y-4 text-center">
-            <img
-              src={shareModal.shareData.qrDataUrl}
-              alt="Certificate verification QR code"
-              className="w-52 h-52 mx-auto border border-[#D6E5E0] rounded-[16px] p-2 bg-white"
-            />
-            <p className="text-xs text-[#5F7A78]">
-              This QR code and deep link contain a high-entropy single-purpose token with zero personal data in the URL.
-              Expires at {new Date(shareModal.shareData.share.expiresAt).toLocaleString()}.
-            </p>
-            <div className="p-3.5 rounded-[12px] bg-[#EEF5F2] border border-[#D6E5E0] text-xs font-mono break-all text-left text-[#0D2B2C]">
-              {shareModal.shareData.deepLink}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                navigator.clipboard?.writeText(shareModal.shareData.deepLink);
-                setSuccess('Deep link copied to clipboard.');
-              }}
-              className="pc-btn pc-btn-coral px-5 py-2.5 text-xs"
-            >
-              Copy Deep Link
-            </button>
-          </div>
-        )}
-      </Modal>
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}

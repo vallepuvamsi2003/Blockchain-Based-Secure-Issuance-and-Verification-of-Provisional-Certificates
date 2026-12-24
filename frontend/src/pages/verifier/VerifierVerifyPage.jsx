@@ -23,16 +23,131 @@ async function applyVerificationOutcome(data, setResult, setProofRequest, setPro
   }
   setResult(null);
   setProofRequest(data.walletProofRequest);
-  const qr = await QRCode.toDataURL(data.walletProofRequest.shortUrl, { width: 240, margin: 1 });
+  const qr = await QRCode.toDataURL(data.walletProofRequest.shortUrl, {
+    errorCorrectionLevel: 'M',
+    scale: 6,
+    margin: 4,
+  });
   setProofQr(qr);
+}
+
+function tryJsQrOnCanvas(ctx, width, height) {
+  const imageData = ctx.getImageData(0, 0, width, height);
+  return jsQR(imageData.data, imageData.width, imageData.height, {
+    inversionAttempts: 'attemptBoth',
+  });
+}
+
+function createPaddedCanvas(img, scale, padding) {
+  const drawW = Math.max(1, Math.round(img.width * scale));
+  const drawH = Math.max(1, Math.round(img.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = drawW + padding * 2;
+  canvas.height = drawH + padding * 2;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, padding, padding, drawW, drawH);
+  return { canvas, ctx };
+}
+
+function applyThreshold(ctx, width, height, threshold) {
+  const imageData = ctx.getImageData(0, 0, width, height);
+  const data = imageData.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    const v = lum < threshold ? 0 : 255;
+    data[i] = v;
+    data[i + 1] = v;
+    data[i + 2] = v;
+    data[i + 3] = 255;
+  }
+  ctx.putImageData(imageData, 0, 0);
+}
+
+async function decodeQrFromImage(img) {
+  // 1. Native BarcodeDetector (Chrome/Edge handle high-density QRs natively)
+  if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
+    try {
+      const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      const results = await detector.detect(img);
+      const hit = results.find((item) => item?.rawValue);
+      if (hit?.rawValue) return hit.rawValue;
+    } catch {
+      // Fallback to multi-pass jsQR
+    }
+  }
+
+  const maxDim = Math.max(img.width, img.height);
+  const scales = maxDim > 1200 ? [1, 1000 / maxDim, 700 / maxDim] : [1, 2, 3];
+
+  // 2. Multi-scale jsQR with solid white background & quiet-zone padding
+  for (const scale of scales) {
+    const padding = scale === 1 ? 0 : Math.max(24, Math.round(maxDim * scale * 0.06));
+    const { canvas, ctx } = createPaddedCanvas(img, scale, padding);
+    const code = tryJsQrOnCanvas(ctx, canvas.width, canvas.height);
+    if (code?.data) return code.data;
+
+    if (scale === 1) {
+      const pad = Math.max(24, Math.round(maxDim * 0.08));
+      const padded = createPaddedCanvas(img, 1, pad);
+      const paddedCode = tryJsQrOnCanvas(padded.ctx, padded.canvas.width, padded.canvas.height);
+      if (paddedCode?.data) return paddedCode.data;
+    }
+  }
+
+  // 3. High-contrast binarized passes for blurry or low-resolution dense QRs
+  const binScale = maxDim < 600 ? 2 : 1;
+  const binPad = Math.max(24, Math.round(maxDim * binScale * 0.06));
+  for (const threshold of [128, 160, 100]) {
+    const { canvas, ctx } = createPaddedCanvas(img, binScale, binPad);
+    applyThreshold(ctx, canvas.width, canvas.height, threshold);
+    const code = tryJsQrOnCanvas(ctx, canvas.width, canvas.height);
+    if (code?.data) return code.data;
+  }
+
+  return null;
+}
+
+function extractCredentialFromQr(rawPayload) {
+  if (typeof rawPayload !== 'string') return null;
+  const trimmed = rawPayload.trim();
+  if (!trimmed) return null;
+
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed === 'object') {
+      if (parsed.shareToken || parsed.token) return null;
+      if (parsed.verificationUrl && String(parsed.verificationUrl).includes('token=')) return null;
+      if (parsed.credentialIdentifier && typeof parsed.credentialIdentifier === 'string') {
+        return {
+          credentialIdentifier: parsed.credentialIdentifier.trim(),
+          details: parsed,
+        };
+      }
+    }
+  } catch {
+    if (trimmed.includes('token=')) return null;
+    if (/^CERT-/i.test(trimmed)) {
+      return {
+        credentialIdentifier: trimmed,
+        details: null,
+      };
+    }
+  }
+  return null;
 }
 
 export function VerifierVerifyPage({ defaultTab = 'qr' }) {
   const [searchParams] = useSearchParams();
-  const [tab, setTab] = useState(defaultTab);
+  const [tab, setTab] = useState(defaultTab === 'link' ? 'presentation' : defaultTab);
   const [qrPayload, setQrPayload] = useState('');
-  const [deepLinkInput, setDeepLinkInput] = useState(searchParams.get('token') || '');
   const [credentialIdInput, setCredentialIdInput] = useState(searchParams.get('id') || '');
+  const [activeRequest, setActiveRequest] = useState(null);
+  const [decodedQrDetails, setDecodedQrDetails] = useState(null);
+  const [infoMessage, setInfoMessage] = useState('');
+  const [generatedQr, setGeneratedQr] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const [verifying, setVerifying] = useState(false);
@@ -60,7 +175,9 @@ export function VerifierVerifyPage({ defaultTab = 'qr' }) {
   const executeQrVerification = useCallback(async (payloadValue) => {
     setVerifying(true);
     setError('');
+    setInfoMessage('');
     setResult(null);
+    setGeneratedQr('');
     setProofRequest(null);
     setProofQr('');
     try {
@@ -73,43 +190,107 @@ export function VerifierVerifyPage({ defaultTab = 'qr' }) {
     }
   }, []);
 
-  const executeDeepLinkVerification = useCallback(async (rawInput) => {
-    let token = rawInput.trim();
-    if (token.includes('token=')) {
-      const match = token.match(/token=([^&\s]+)/);
-      if (match) token = decodeURIComponent(match[1]);
-    }
-    if (!token) {
-      setError('Please enter a valid deep link URL or sharing token.');
+  const runCredentialIdVerification = useCallback(async (rawCredentialId, { useApprovedRequest = null } = {}) => {
+    const enteredId = String(rawCredentialId || '').trim();
+    if (!enteredId) {
+      setError('Please enter a Credential ID to verify.');
       return;
     }
     setVerifying(true);
     setError('');
     setResult(null);
+    setGeneratedQr('');
     setProofRequest(null);
     setProofQr('');
     try {
-      const res = await api.post('/verification/link', { token });
-      await applyVerificationOutcome(res.data, setResult, setProofRequest, setProofQr);
+      if (useApprovedRequest && useApprovedRequest.status === 'APPROVED') {
+        const res = await api.post(`/verification/requests/${useApprovedRequest.id}/verify-and-qr`, {
+          credentialIdentifier: enteredId,
+        });
+        setActiveRequest(res.data.request);
+        setResult(res.data.verification);
+        setGeneratedQr(res.data.qrDataUrl || '');
+        return;
+      }
+
+      const res = await api.post('/verification/proof-requests', {
+        credentialIdentifier: enteredId,
+      });
+      if (res.data.completed) {
+        const verification = res.data.result;
+        setResult(verification);
+        const cred = verification?.credential || {};
+        const payload = JSON.stringify({
+          type: 'PROCERTIFY_VERIFIED_CREDENTIAL',
+          credentialIdentifier: cred.credentialIdentifier || enteredId,
+          studentName: cred.studentName || '',
+          rollNumber: cred.rollNumber || '',
+          degree: cred.degree || '',
+          branch: cred.branch || '',
+          cgpa: cred.cgpa ?? null,
+          institutionName: cred.institutionName || '',
+          verificationStatus: verification?.verificationStatus || 'UNVERIFIED',
+          verifiedAt: verification?.verifiedAt || new Date().toISOString(),
+        });
+        const qr = await QRCode.toDataURL(payload, {
+          errorCorrectionLevel: 'M',
+          scale: 6,
+          margin: 4,
+        });
+        setGeneratedQr(qr);
+      } else {
+        setProofRequest(res.data.request);
+        const qr = await QRCode.toDataURL(res.data.request.shortUrl, {
+          errorCorrectionLevel: 'M',
+          scale: 6,
+          margin: 4,
+        });
+        setProofQr(qr);
+      }
     } catch (err) {
-      setError(err.message || 'Deep link verification failed.');
+      setError(err.message || 'Unable to verify credential.');
     } finally {
       setVerifying(false);
     }
   }, []);
 
+  const processQrPayload = useCallback(async (rawPayload) => {
+    const extracted = extractCredentialFromQr(rawPayload);
+    if (extracted) {
+      setActiveRequest(null);
+      setDecodedQrDetails(extracted.details);
+      setCredentialIdInput(extracted.credentialIdentifier);
+      setTab('presentation');
+      setInfoMessage(`Credential ID ${extracted.credentialIdentifier} extracted from QR code. Verifying via wallet proof request...`);
+      await runCredentialIdVerification(extracted.credentialIdentifier, { useApprovedRequest: null });
+      return;
+    }
+    setDecodedQrDetails(null);
+    await executeQrVerification(rawPayload);
+  }, [executeQrVerification, runCredentialIdVerification]);
+
   useEffect(() => {
-    const tokenParam = searchParams.get('token');
     const idParam = searchParams.get('id');
-    if (tokenParam) {
-      setTab('link');
-      setDeepLinkInput(tokenParam);
-      executeDeepLinkVerification(tokenParam);
+    const requestIdParam = searchParams.get('requestId');
+    if (requestIdParam) {
+      setTab('presentation');
+      api
+        .get(`/verification/requests/${encodeURIComponent(requestIdParam)}`)
+        .then((res) => {
+          const req = res.data.request;
+          setActiveRequest(req);
+          if (idParam) {
+            setCredentialIdInput(idParam);
+          } else if (req?.verified_credential_identifier || req?.credential_identifier) {
+            setCredentialIdInput(req.verified_credential_identifier || req.credential_identifier);
+          }
+        })
+        .catch((err) => setError(err.message || 'Unable to load approved verification request.'));
     } else if (idParam) {
       setTab('presentation');
       setCredentialIdInput(idParam);
     }
-  }, [searchParams, executeDeepLinkVerification]);
+  }, [searchParams]);
 
   const startCamera = async () => {
     setCameraError('');
@@ -147,7 +328,7 @@ export function VerifierVerifyPage({ defaultTab = 'qr' }) {
       if (code?.data) {
         setQrPayload(code.data);
         stopCamera();
-        executeQrVerification(code.data);
+        processQrPayload(code.data);
         return;
       }
     }
@@ -156,51 +337,38 @@ export function VerifierVerifyPage({ defaultTab = 'qr' }) {
 
   const handleQrImageUpload = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    setError('');
+    setInfoMessage('');
     const img = new Image();
     const url = URL.createObjectURL(file);
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const code = jsQR(imageData.data, imageData.width, imageData.height);
-      URL.revokeObjectURL(url);
-      if (code?.data) {
-        setQrPayload(code.data);
-        executeQrVerification(code.data);
-      } else {
-        setError('Could not decode a valid QR code from the uploaded image.');
+    img.onload = async () => {
+      try {
+        const decoded = await decodeQrFromImage(img);
+        if (decoded) {
+          setQrPayload(decoded);
+          await processQrPayload(decoded);
+        } else {
+          setError('Could not decode a valid QR code from the uploaded image.');
+        }
+      } catch (err) {
+        setError(err.message || 'Could not decode a valid QR code from the uploaded image.');
+      } finally {
+        URL.revokeObjectURL(url);
       }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      setError('Could not read the selected image file.');
     };
     img.src = url;
   };
 
   const handlePresentationSubmit = async (e) => {
     e.preventDefault();
-    setVerifying(true);
-    setError('');
-    setResult(null);
-    setProofRequest(null);
-    setProofQr('');
-    try {
-      const res = await api.post('/verification/proof-requests', {
-        credentialIdentifier: credentialIdInput.trim(),
-      });
-      if (res.data.completed) {
-        setResult(res.data.result);
-      } else {
-        setProofRequest(res.data.request);
-        const qr = await QRCode.toDataURL(res.data.request.shortUrl, { width: 240, margin: 1 });
-        setProofQr(qr);
-      }
-    } catch (err) {
-      setError(err.message || 'Unable to create the e-IDStack wallet proof request.');
-    } finally {
-      setVerifying(false);
-    }
+    setInfoMessage('');
+    await runCredentialIdVerification(credentialIdInput, { useApprovedRequest: activeRequest });
   };
 
   useEffect(() => {
@@ -282,7 +450,11 @@ export function VerifierVerifyPage({ defaultTab = 'qr' }) {
     };
   }, [proofRequest?.id, proofRequest?.status]);
 
-  const steps = result?.steps || DEFAULT_STEPS;
+  const steps = result?.steps || (proofRequest
+    ? DEFAULT_STEPS.map((s) =>
+        s.key === 'resolving_credential' ? { ...s, status: 'done' } : s
+      )
+    : DEFAULT_STEPS);
   const resultTone = !result
     ? null
     : result.verificationStatus === 'VALID'
@@ -306,12 +478,12 @@ export function VerifierVerifyPage({ defaultTab = 'qr' }) {
       />
 
       {error && <AlertBanner type="error" message={error} onDismiss={() => setError('')} />}
+      {infoMessage && <AlertBanner type="success" message={infoMessage} onDismiss={() => setInfoMessage('')} />}
 
       {/* Method Tabs */}
       <div className="flex flex-wrap gap-2">
         {[
           { key: 'qr', label: 'Scan / Upload QR Code' },
-          { key: 'link', label: 'Deep Link Verification' },
           { key: 'presentation', label: 'Verify by Credential ID' },
         ].map((t) => (
           <button
@@ -371,13 +543,13 @@ export function VerifierVerifyPage({ defaultTab = 'qr' }) {
                   rows={3}
                   value={qrPayload}
                   onChange={(e) => setQrPayload(e.target.value)}
-                  placeholder="Paste scanned QR JSON, deep link URL, or token..."
+                  placeholder="Paste scanned QR JSON payload or credential ID..."
                   className="pc-input w-full px-3.5 py-2.5 font-mono"
                 />
                 <button
                   type="button"
                   disabled={verifying || !qrPayload.trim()}
-                  onClick={() => executeQrVerification(qrPayload)}
+                  onClick={() => processQrPayload(qrPayload)}
                   className="pc-btn pc-btn-coral px-5 py-2.5 text-sm disabled:opacity-60"
                 >
                   {verifying ? 'Verifying...' : 'Verify QR Payload'}
@@ -386,36 +558,44 @@ export function VerifierVerifyPage({ defaultTab = 'qr' }) {
             </div>
           )}
 
-          {tab === 'link' && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                executeDeepLinkVerification(deepLinkInput);
-              }}
-              className="space-y-4"
-            >
-              <div>
-                <label className="block mb-1.5">Certificate Deep Link URL or Sharing Token</label>
-                <input
-                  required
-                  value={deepLinkInput}
-                  onChange={(e) => setDeepLinkInput(e.target.value)}
-                  placeholder="https://.../verify/deep-link?token=..."
-                  className="pc-input w-full px-3.5 py-2.5 font-mono"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={verifying}
-                className="pc-btn pc-btn-coral px-5 py-2.5 text-sm disabled:opacity-60"
-              >
-                {verifying ? 'Verifying Deep Link...' : 'Run Cryptographic Verification'}
-              </button>
-            </form>
-          )}
-
           {tab === 'presentation' && (
             <form onSubmit={handlePresentationSubmit} className="space-y-4">
+              {activeRequest && (
+                <div className="rounded-[16px] bg-[#DCF5EE]/50 border border-[#7FD8C4]/70 p-4 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold text-[#0D3B3D] uppercase tracking-wider">
+                      Approved Student Details
+                    </p>
+                    <StatusBadge value={activeRequest.status} />
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <div><span className="text-[#5F7A78] block">Student Name</span><span className="font-bold text-[#0D2B2C]">{activeRequest.student_name}</span></div>
+                    <div><span className="text-[#5F7A78] block">Roll Number</span><span className="font-bold text-[#0D2B2C]">{activeRequest.roll_number}</span></div>
+                    <div><span className="text-[#5F7A78] block">Degree & Branch</span><span className="font-semibold text-[#0D2B2C]">{activeRequest.degree} ({activeRequest.branch})</span></div>
+                    <div><span className="text-[#5F7A78] block">CGPA</span><span className="font-semibold text-[#0D2B2C]">{activeRequest.cgpa ?? '—'}</span></div>
+                    <div><span className="text-[#5F7A78] block">Graduation Year</span><span className="font-semibold text-[#0D2B2C]">{activeRequest.graduation_year || '—'}</span></div>
+                    <div><span className="text-[#5F7A78] block">Institution</span><span className="font-semibold text-[#0D2B2C]">{activeRequest.institution_name || '—'}</span></div>
+                  </div>
+                </div>
+              )}
+              {!activeRequest && decodedQrDetails && (
+                <div className="rounded-[16px] bg-[#DCF5EE]/50 border border-[#7FD8C4]/70 p-4 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold text-[#0D3B3D] uppercase tracking-wider">
+                      Details Extracted from QR Code
+                    </p>
+                    <StatusBadge value="ACTIVE" label="QR Decoded" />
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <div><span className="text-[#5F7A78] block">Student Name</span><span className="font-bold text-[#0D2B2C]">{decodedQrDetails.studentName || '—'}</span></div>
+                    <div><span className="text-[#5F7A78] block">Roll Number</span><span className="font-bold text-[#0D2B2C]">{decodedQrDetails.rollNumber || '—'}</span></div>
+                    <div><span className="text-[#5F7A78] block">Degree & Branch</span><span className="font-semibold text-[#0D2B2C]">{decodedQrDetails.degree || '—'}{decodedQrDetails.branch ? ` (${decodedQrDetails.branch})` : ''}</span></div>
+                    <div><span className="text-[#5F7A78] block">CGPA</span><span className="font-semibold text-[#0D2B2C]">{decodedQrDetails.cgpa ?? '—'}</span></div>
+                    <div><span className="text-[#5F7A78] block">Graduation Year</span><span className="font-semibold text-[#0D2B2C]">{decodedQrDetails.graduationYear || '—'}</span></div>
+                    <div><span className="text-[#5F7A78] block">Institution</span><span className="font-semibold text-[#0D2B2C]">{decodedQrDetails.institutionName || '—'}</span></div>
+                  </div>
+                </div>
+              )}
               <div>
                 <label className="block mb-1.5">Credential Identifier</label>
                 <input
@@ -431,16 +611,22 @@ export function VerifierVerifyPage({ defaultTab = 'qr' }) {
                 disabled={verifying}
                 className="pc-btn pc-btn-coral px-5 py-2.5 text-sm disabled:opacity-60"
               >
-                {verifying ? 'Verifying Credential...' : 'Verify Credential Presentation'}
+                {verifying ? 'Verifying Credential...' : 'Verify Credential & Generate QR'}
               </button>
             </form>
           )}
 
           {proofRequest && (
-            <div className="flex items-center gap-4 rounded-[16px] border border-[#D6E5E0] bg-white p-4">
-              {proofQr && <img src={proofQr} alt="e-IDStack wallet proof request QR" className="h-32 w-32" />}
-              <div className="space-y-1 text-sm">
-                <p className="font-bold text-[#0D2B2C]">Scan with the credential holder's wallet</p>
+            <div className="flex flex-col sm:flex-row items-center gap-5 rounded-[16px] border border-[#D6E5E0] bg-white p-4">
+              {proofQr && (
+                <img
+                  src={proofQr}
+                  alt="e-IDStack wallet proof request QR"
+                  className="h-40 w-40 shrink-0 rounded-[12px] border border-[#D6E5E0] p-2 bg-white"
+                />
+              )}
+              <div className="space-y-1.5 text-sm text-center sm:text-left">
+                <p className="font-bold text-[#0D2B2C]">Scan with the student's wallet</p>
                 <p className="text-[#5F7A78]">
                   The result is accepted only when e-IDStack reports both a valid proof and a trusted issuer.
                 </p>
@@ -448,6 +634,16 @@ export function VerifierVerifyPage({ defaultTab = 'qr' }) {
                 <p className="text-xs text-[#5F7A78]">
                   Expires {new Date(proofRequest.expiresAt).toLocaleTimeString()}
                 </p>
+                {proofRequest.shortUrl && (
+                  <a
+                    href={proofRequest.shortUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-block text-xs font-bold text-[#0D3B3D] hover:underline pt-1"
+                  >
+                    Open Wallet Verification Link →
+                  </a>
+                )}
               </div>
             </div>
           )}
@@ -545,6 +741,32 @@ export function VerifierVerifyPage({ defaultTab = 'qr' }) {
               </div>
               <div className="sm:col-span-2 lg:col-span-3 font-mono text-xs text-[#5F7A78] break-all pt-2 border-t border-[#D6E5E0]">
                 Issuer DID: {result.credential.issuerDid} • Schema: {result.credential.schemaReference}
+              </div>
+            </div>
+          )}
+
+          {generatedQr && (
+            <div className="bg-white rounded-[16px] p-5 border border-[#D6E5E0] flex flex-col sm:flex-row items-center gap-5">
+              <img
+                src={generatedQr}
+                alt="Generated QR code from student details"
+                className="w-40 h-40 border border-[#D6E5E0] rounded-[14px] p-2 bg-white shrink-0"
+              />
+              <div className="space-y-2 text-sm text-center sm:text-left">
+                <p className="font-display font-bold text-[#0D2B2C]">
+                  QR Code Generated from Student Details
+                </p>
+                <p className="text-xs text-[#5F7A78]">
+                  Contains the verified Credential ID and student academic details. Can be downloaded or scanned using
+                  the Verifier QR scanner.
+                </p>
+                <a
+                  href={generatedQr}
+                  download={`verified-${result.credential?.credentialIdentifier || credentialIdInput || 'credential'}-qr.png`}
+                  className="pc-btn pc-btn-coral inline-flex items-center px-4 py-2 text-xs"
+                >
+                  Download QR Code
+                </a>
               </div>
             </div>
           )}

@@ -55,6 +55,10 @@ const createUserSchema = z.object({
   studentProfile: z.object({
     rollNumber: coercedString(z.string().trim().min(1, 'Roll number is required.').max(64)),
     registrationNumber: coercedString(z.string().trim().min(1, 'Registration number is required.').max(64)),
+    aadhaarLastFour: z.preprocess(
+      (value) => (value === null || value === undefined ? '' : String(value).trim()),
+      z.union([z.literal(''), z.string().regex(/^\d{4}$/, 'Aadhaar last 4 digits must be exactly 4 digits.')])
+    ).optional().default(''),
     degree: coercedString(z.string().trim().min(2).max(128)),
     branch: coercedString(z.string().trim().min(2).max(128)),
     academicYear: coercedString(z.string().trim().min(2).max(32)),
@@ -74,6 +78,10 @@ const updateUserSchema = z.object({
   password: z.union([z.literal(''), z.string().min(8, 'Password must be at least 8 characters.').max(128)]).optional(),
   did: optionalDidSchema,
   institutionId: z.string().uuid().optional().nullable(),
+  aadhaarLastFour: z.preprocess(
+    (value) => (value === null || value === undefined ? undefined : String(value).trim()),
+    z.union([z.literal(''), z.string().regex(/^\d{4}$/, 'Aadhaar last 4 digits must be exactly 4 digits.')]).optional()
+  ),
 });
 
 const updateUserRoleSchema = z.object({
@@ -188,6 +196,37 @@ const createWalletProofRequestSchema = z.object({
   credentialIdentifier: z.string().trim().min(4).max(128),
 });
 
+const createVerificationRequestSchema = z.object({
+  verifierId: z.string().uuid('Please select a valid verifier.'),
+  credentialId: z.string().uuid().optional().nullable().or(z.literal('')),
+  credentialIdentifier: coercedString(z.string().trim().max(128)).optional().default(''),
+  studentName: coercedString(z.string().trim().min(2, 'Student name is required.').max(255)),
+  rollNumber: coercedString(z.string().trim().min(1, 'Roll number is required.').max(64)),
+  registrationNumber: coercedString(z.string().trim().max(64)).optional().default(''),
+  degree: coercedString(z.string().trim().min(2, 'Degree is required.').max(128)),
+  branch: coercedString(z.string().trim().min(2, 'Branch is required.').max(128)),
+  academicYear: coercedString(z.string().trim().max(32)).optional().default(''),
+  graduationYear: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined ? null : val),
+    z.coerce.number().int().min(1950).max(2100).nullable().optional()
+  ),
+  cgpa: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined ? null : val),
+    z.coerce.number().min(0).max(10).nullable().optional()
+  ),
+  institutionName: coercedString(z.string().trim().max(255)).optional().default(''),
+  issueDate: z.union([z.literal(''), z.string().date()]).optional().nullable(),
+  notes: coercedString(z.string().trim().max(1000)).optional().default(''),
+});
+
+const reviewVerificationRequestSchema = z.object({
+  reviewerNotes: coercedString(z.string().trim().max(1000)).optional().default(''),
+});
+
+const verifyRequestCredentialSchema = z.object({
+  credentialIdentifier: z.string().trim().min(3, 'Credential ID is required.').max(128),
+});
+
 module.exports = {
   challengeSchema,
   loginSchema,
@@ -209,4 +248,7 @@ module.exports = {
   verifyLinkSchema,
   verifyPresentationSchema,
   createWalletProofRequestSchema,
+  createVerificationRequestSchema,
+  reviewVerificationRequestSchema,
+  verifyRequestCredentialSchema,
 };

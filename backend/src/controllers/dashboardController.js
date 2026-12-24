@@ -40,7 +40,7 @@ async function getIssuerDashboard(req, res, next) {
 async function getHolderDashboard(req, res, next) {
   try {
     const data = await dashboardRepo.getHolderDashboardData(req.user.id);
-    return sendSuccess(res, 200, 'Holder dashboard data retrieved.', data);
+    return sendSuccess(res, 200, 'Student dashboard data retrieved.', data);
   } catch (err) {
     return next(err);
   }

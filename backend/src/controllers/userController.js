@@ -245,6 +245,7 @@ async function updateUser(req, res, next) {
       hasDid: hasDid || !existing.did,
       passwordHash,
       institutionId: req.body.institutionId,
+      aadhaarLastFour: req.body.aadhaarLastFour,
     });
     if (!updated) throw new NotFoundError('User not found.');
 

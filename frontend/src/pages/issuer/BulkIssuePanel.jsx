@@ -8,7 +8,7 @@ import { CertificatePreview } from '../../components/certificates/CertificatePre
 import { createTemplateWorkbook } from '../../utils/spreadsheetTemplate';
 
 const WORKBOOK_FIELDS = [
-  { key: 'holderEmail', label: 'Holder Email' },
+  { key: 'holderEmail', label: 'Student Email' },
   { key: 'studentName', label: 'Student Name' },
   { key: 'fatherName', label: "Father's Name" },
   { key: 'motherName', label: "Mother's Name" },
@@ -28,12 +28,16 @@ const WORKBOOK_FIELDS = [
   { key: 'remarks', label: 'Remarks' },
 ];
 
-const HEADER_KEYS = Object.fromEntries(
-  WORKBOOK_FIELDS.flatMap(({ key, label }) => [
+const HEADER_KEYS = Object.fromEntries([
+  ...WORKBOOK_FIELDS.flatMap(({ key, label }) => [
     [label.replace(/[^a-z]/gi, '').toLowerCase(), key],
     [key.toLowerCase(), key],
-  ])
-);
+  ]),
+  ['holderemail', 'holderEmail'],
+  ['aadhaarlastdigits', 'aadhaarLastFour'],
+  ['aadharlastdigits', 'aadhaarLastFour'],
+  ['aadharlastfourdigits', 'aadhaarLastFour'],
+]);
 
 function localId() {
   return globalThis.crypto?.randomUUID?.() || `row-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -100,7 +104,7 @@ function parseSourceRow(source, rowNumber, holders, template) {
     motherName: values.motherName || '',
     rollNumber: values.rollNumber || holder?.roll_number || '',
     hallTicketNumber: values.hallTicketNumber || holder?.roll_number || '',
-    aadhaarLastFour: values.aadhaarLastFour || '',
+    aadhaarLastFour: values.aadhaarLastFour || holder?.aadhaar_last_four || '',
     registrationNumber: values.registrationNumber || holder?.registration_number || '',
     degree: values.degree || holder?.degree || '',
     branch: values.branch || holder?.branch || '',
@@ -150,7 +154,7 @@ function validateLocally(record) {
       parsedDate.toISOString().slice(0, 10) !== record.issueDate
     ) errors.push('Issue date must use a valid YYYY-MM-DD date.');
   }
-  if (!record.holderId) errors.push('A registered active Holder is required.');
+  if (!record.holderId) errors.push('A registered active Student is required.');
   return { ...record, status: errors.length ? 'invalid' : 'valid', errors };
 }
 
@@ -336,7 +340,7 @@ export function BulkIssuePanel({ templates, holders, selectedTemplateId, onTempl
 
   const columns = [
     { key: 'rowNumber', label: 'Row' },
-    { key: 'holderEmail', label: 'Holder', render: (row) => <span className="text-xs">{row.holderEmail || '—'}</span> },
+    { key: 'holderEmail', label: 'Student Email', render: (row) => <span className="text-xs">{row.holderEmail || '—'}</span> },
     { key: 'studentName', label: 'Student' },
     { key: 'rollNumber', label: 'Roll No.' },
     { key: 'academicYear', label: 'Academic Year' },
@@ -408,15 +412,15 @@ export function BulkIssuePanel({ templates, holders, selectedTemplateId, onTempl
             <input type="file" accept=".xlsx,.csv" onChange={handleFile} className="sr-only" disabled={issuing} />
           </label>
           <span className="text-xs text-[#5F7A78]">
-            {fileName || 'Use registered Holder Email or Roll Number to match PostgreSQL records. Up to 100 rows.'}
+            {fileName || 'Use registered Student Email or Roll Number to match PostgreSQL records. Up to 100 rows.'}
           </span>
         </div>
         <p className="text-xs text-[#5F7A78]">
-          Student identity and missing academic details are loaded from registered Holder records. Supplied fields can be edited before issue.
+          Student identity and missing academic details are loaded from registered Student records. Supplied fields can be edited before issue.
         </p>
         {holders.length > 0 && (
           <div className="rounded-[12px] bg-[#EEF5F2] border border-[#D6E5E0] px-3.5 py-2.5 text-xs text-[#0D2B2C]">
-            <p className="font-semibold mb-1">Registered Holders (use matching Email, Roll No. &amp; Reg No.):</p>
+            <p className="font-semibold mb-1">Registered Students (use matching Email, Roll No. &amp; Reg No.):</p>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[#5F7A78]">
               {holders.map((h) => (
                 <span key={h.id}>
@@ -432,7 +436,7 @@ export function BulkIssuePanel({ templates, holders, selectedTemplateId, onTempl
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm font-semibold text-[#0D2B2C]">
-              {validating ? 'Checking Holder records and existing certificates...' : `${counts.valid} valid · ${counts.duplicate} duplicate · ${counts.invalid} invalid · ${counts.issued} issued · ${counts.failed} failed`}
+              {validating ? 'Checking Student records and existing certificates...' : `${counts.valid} valid · ${counts.duplicate} duplicate · ${counts.invalid} invalid · ${counts.issued} issued · ${counts.failed} failed`}
             </p>
             <button
               type="button"
@@ -458,7 +462,7 @@ export function BulkIssuePanel({ templates, holders, selectedTemplateId, onTempl
         {editing && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="mb-1 block">Registered Holder</label>
+              <label className="mb-1 block">Registered Student</label>
               <select
                 value={editing.holderId}
                 onChange={(event) => {
@@ -473,7 +477,7 @@ export function BulkIssuePanel({ templates, holders, selectedTemplateId, onTempl
                     motherName: '',
                     rollNumber: holder?.roll_number || '',
                     hallTicketNumber: holder?.roll_number || '',
-                    aadhaarLastFour: '',
+                    aadhaarLastFour: holder?.aadhaar_last_four || '',
                     registrationNumber: holder?.registration_number || '',
                     degree: holder?.degree || '',
                     branch: holder?.branch || '',
@@ -486,7 +490,7 @@ export function BulkIssuePanel({ templates, holders, selectedTemplateId, onTempl
                 }}
                 className="pc-input w-full px-3 py-2"
               >
-                <option value="">Select Holder</option>
+                <option value="">Select Student</option>
                 {holders.map((holder) => <option key={holder.id} value={holder.id}>{holder.full_name} ({holder.email})</option>)}
               </select>
             </div>

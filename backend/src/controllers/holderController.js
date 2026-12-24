@@ -18,7 +18,7 @@ async function listMyCredentials(req, res, next) {
       page: Math.max(1, Number(page)),
       limit: Math.min(50, Math.max(1, Number(limit))),
     });
-    return sendSuccess(res, 200, 'Holder credentials retrieved.', data);
+    return sendSuccess(res, 200, 'Student credentials retrieved.', data);
   } catch (err) {
     return next(err);
   }

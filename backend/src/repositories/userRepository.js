@@ -4,10 +4,12 @@ async function findUserById(id) {
   const res = await query(
     `SELECT u.id, u.full_name, u.email, u.did, u.role_id, r.role_name, u.institution_id,
             i.institution_name, i.institution_code, i.issuer_did,
-            u.account_status, u.created_at, u.updated_at, u.last_login_at
+            u.account_status, u.created_at, u.updated_at, u.last_login_at,
+            sp.aadhaar_last_four
      FROM users u
      JOIN roles r ON r.id = u.role_id
      LEFT JOIN institutions i ON i.id = u.institution_id
+     LEFT JOIN student_profiles sp ON sp.user_id = u.id
      WHERE u.id = $1`,
     [id]
   );
@@ -88,7 +90,7 @@ async function listUsers({ search = '', role = '', status = '', page = 1, limit 
   const rowsRes = await query(
     `SELECT u.id, u.full_name, u.email, u.did, r.role_name, u.institution_id,
             i.institution_name, u.account_status, u.created_at, u.updated_at, u.last_login_at,
-            sp.roll_number, sp.registration_number, sp.degree, sp.branch, sp.academic_year, sp.graduation_year, sp.cgpa
+            sp.roll_number, sp.registration_number, sp.aadhaar_last_four, sp.degree, sp.branch, sp.academic_year, sp.graduation_year, sp.cgpa
      FROM users u
      JOIN roles r ON r.id = u.role_id
      LEFT JOIN institutions i ON i.id = u.institution_id
@@ -110,7 +112,7 @@ async function listUsers({ search = '', role = '', status = '', page = 1, limit 
 async function listHolders() {
   const res = await query(
     `SELECT u.id, u.full_name, u.email, u.did, u.account_status, u.institution_id,
-            sp.roll_number, sp.registration_number, sp.degree, sp.branch, sp.academic_year, sp.graduation_year, sp.cgpa
+            sp.roll_number, sp.registration_number, sp.aadhaar_last_four, sp.degree, sp.branch, sp.academic_year, sp.graduation_year, sp.cgpa
      FROM users u
      JOIN roles r ON r.id = u.role_id
      LEFT JOIN student_profiles sp ON sp.user_id = u.id
@@ -139,14 +141,15 @@ async function createUser({ fullName, email, passwordHash = null, did, roleName,
     if (roleName === 'HOLDER' && studentProfile && institutionId) {
       await client.query(
         `INSERT INTO student_profiles (
-          user_id, institution_id, roll_number, registration_number,
+          user_id, institution_id, roll_number, registration_number, aadhaar_last_four,
           degree, branch, academic_year, graduation_year, cgpa
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           userId,
           institutionId,
           studentProfile.rollNumber,
           studentProfile.registrationNumber,
+          studentProfile.aadhaarLastFour || null,
           studentProfile.degree,
           studentProfile.branch,
           studentProfile.academicYear,
@@ -226,14 +229,15 @@ async function createBulkUsers({ users, institutionId, createdBy }) {
         if (user.roleName === 'HOLDER') {
           await client.query(
             `INSERT INTO student_profiles (
-              user_id, institution_id, roll_number, registration_number,
+              user_id, institution_id, roll_number, registration_number, aadhaar_last_four,
               degree, branch, academic_year, graduation_year, cgpa
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
             [
               created.id,
               institutionId,
               user.studentProfile.rollNumber,
               user.studentProfile.registrationNumber,
+              user.studentProfile.aadhaarLastFour || null,
               user.studentProfile.degree,
               user.studentProfile.branch,
               user.studentProfile.academicYear,
@@ -265,7 +269,7 @@ async function createBulkUsers({ users, institutionId, createdBy }) {
   });
 }
 
-async function updateUser(id, { fullName, email, did, hasDid = false, passwordHash = null, institutionId }) {
+async function updateUser(id, { fullName, email, did, hasDid = false, passwordHash = null, institutionId, aadhaarLastFour }) {
   const sets = [`updated_at = (NOW() AT TIME ZONE 'UTC')`];
   const params = [id];
   let idx = 2;
@@ -296,6 +300,17 @@ async function updateUser(id, { fullName, email, did, hasDid = false, passwordHa
     params
   );
   if (res.rows.length === 0) return null;
+
+  if (aadhaarLastFour !== undefined) {
+    await query(
+      `UPDATE student_profiles
+       SET aadhaar_last_four = $2,
+           updated_at = (NOW() AT TIME ZONE 'UTC')
+       WHERE user_id = $1`,
+      [id, aadhaarLastFour ? aadhaarLastFour : null]
+    );
+  }
+
   return findUserById(id);
 }
 

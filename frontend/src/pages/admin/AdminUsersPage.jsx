@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Papa from 'papaparse';
 import { api } from '../../services/api';
+import { formatRoleLabel } from '../../context/AuthContext';
 import { DataTable } from '../../components/common/DataTable';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { AlertBanner } from '../../components/common/Toast';
@@ -16,6 +17,7 @@ const HOLDER_FIELDS = [
   { key: 'did', label: 'DID (Optional)' },
   { key: 'rollNumber', label: 'Roll Number' },
   { key: 'registrationNumber', label: 'Registration Number' },
+  { key: 'aadhaarLastFour', label: 'Aadhaar Last 4 Digits' },
   { key: 'degree', label: 'Degree' },
   { key: 'branch', label: 'Branch' },
   { key: 'academicYear', label: 'Academic Year' },
@@ -36,6 +38,14 @@ const NORMALIZED_FIELDS = {
   didoptional: 'did',
   rollnumber: 'rollNumber',
   registrationnumber: 'registrationNumber',
+  aadhaarlastfour: 'aadhaarLastFour',
+  aadhaarlastdigits: 'aadhaarLastFour',
+  aadhaarlast4digits: 'aadhaarLastFour',
+  aadharlastfour: 'aadhaarLastFour',
+  aadharlastdigits: 'aadhaarLastFour',
+  aadharlast4digits: 'aadhaarLastFour',
+  aadhaar: 'aadhaarLastFour',
+  aadhar: 'aadhaarLastFour',
   degree: 'degree',
   branch: 'branch',
   academicyear: 'academicYear',
@@ -51,6 +61,7 @@ const EMPTY_NEW_USER = {
   roleName: 'HOLDER',
   rollNumber: '',
   registrationNumber: '',
+  aadhaarLastFour: '',
   degree: 'Bachelor of Technology',
   branch: 'Computer Science & Engineering',
   academicYear: '2022-2026',
@@ -66,6 +77,7 @@ function parseBulkRows(rows, roleName) {
     'did',
     'rollNumber',
     'registrationNumber',
+    'aadhaarLastFour',
     'degree',
     'branch',
     'academicYear',
@@ -84,8 +96,8 @@ function parseBulkRows(rows, roleName) {
       }
     }
     if (roleName === 'HOLDER') {
-      const { rollNumber, registrationNumber, degree, branch, academicYear, graduationYear, cgpa, ...user } = values;
-      user.studentProfile = { rollNumber, registrationNumber, degree, branch, academicYear, graduationYear, cgpa };
+      const { rollNumber, registrationNumber, aadhaarLastFour, degree, branch, academicYear, graduationYear, cgpa, ...user } = values;
+      user.studentProfile = { rollNumber, registrationNumber, aadhaarLastFour, degree, branch, academicYear, graduationYear, cgpa };
       return user;
     }
     return values;
@@ -109,7 +121,7 @@ export function AdminUsersPage() {
   const [showNewPassword, setShowNewPassword] = useState(false);
 
   const [editTarget, setEditTarget] = useState(null);
-  const [editForm, setEditForm] = useState({ fullName: '', email: '', did: '', password: '' });
+  const [editForm, setEditForm] = useState({ fullName: '', email: '', did: '', password: '', aadhaarLastFour: '' });
   const [showEditPassword, setShowEditPassword] = useState(false);
 
   const [roleModal, setRoleModal] = useState(null);
@@ -161,6 +173,7 @@ export function AdminUsersPage() {
         payload.studentProfile = {
           rollNumber: newUser.rollNumber,
           registrationNumber: newUser.registrationNumber,
+          aadhaarLastFour: newUser.aadhaarLastFour.trim(),
           degree: newUser.degree,
           branch: newUser.branch,
           academicYear: newUser.academicYear,
@@ -193,6 +206,7 @@ export function AdminUsersPage() {
       email: u.email || '',
       did: u.did || '',
       password: '',
+      aadhaarLastFour: u.aadhaar_last_four || '',
     });
     setShowEditPassword(false);
   };
@@ -208,6 +222,9 @@ export function AdminUsersPage() {
         email: editForm.email.trim(),
         did: editForm.did.trim() || null,
       };
+      if (editTarget.role_name === 'HOLDER') {
+        payload.aadhaarLastFour = editForm.aadhaarLastFour.trim();
+      }
       if (editForm.password) {
         payload.password = editForm.password;
       }
@@ -227,7 +244,7 @@ export function AdminUsersPage() {
     setSubmitting(true);
     try {
       await api.patch(`/users/${roleModal.user.id}/role`, { roleName: roleModal.nextRole });
-      setSuccess(`Updated role for ${roleModal.user.full_name} to ${roleModal.nextRole}.`);
+      setSuccess(`Updated role for ${roleModal.user.full_name} to ${formatRoleLabel(roleModal.nextRole)}.`);
       setRoleModal(null);
       loadData();
     } catch (err) {
@@ -268,7 +285,7 @@ export function AdminUsersPage() {
     }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${bulkRole.toLowerCase()}-users-template.xlsx`;
+    link.download = `${formatRoleLabel(bulkRole).toLowerCase()}-users-template.xlsx`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   };
@@ -391,7 +408,7 @@ export function AdminUsersPage() {
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#DCF5EE] text-[#0B7A60]">
-                {r.role_name}
+                {formatRoleLabel(r.role_name)}
               </span>
               <span className="font-display text-2xl font-bold text-[#0D2B2C]">{r.user_count}</span>
             </div>
@@ -424,7 +441,7 @@ export function AdminUsersPage() {
             <option value="">All Roles</option>
             <option value="ADMIN">ADMIN</option>
             <option value="ISSUER">ISSUER</option>
-            <option value="HOLDER">HOLDER</option>
+            <option value="HOLDER">STUDENT</option>
             <option value="VERIFIER">VERIFIER</option>
           </select>
           <select
@@ -479,7 +496,7 @@ export function AdminUsersPage() {
                 >
                   <option value="ADMIN">ADMIN</option>
                   <option value="ISSUER">ISSUER</option>
-                  <option value="HOLDER">HOLDER</option>
+                  <option value="HOLDER">STUDENT</option>
                   <option value="VERIFIER">VERIFIER</option>
                 </select>
               ),
@@ -592,7 +609,7 @@ export function AdminUsersPage() {
                 onChange={(e) => setNewUser({ ...newUser, roleName: e.target.value })}
                 className="pc-input w-full px-3.5 py-2"
               >
-                <option value="HOLDER">HOLDER (Student)</option>
+                <option value="HOLDER">STUDENT</option>
                 <option value="ISSUER">ISSUER (Exam Cell)</option>
                 <option value="VERIFIER">VERIFIER (External)</option>
                 <option value="ADMIN">ADMIN</option>
@@ -604,7 +621,7 @@ export function AdminUsersPage() {
             <label className="block mb-1.5">
               Decentralized Identifier (DID){' '}
               <span className="text-xs font-normal text-[#5F7A78]">
-                (Optional — auto-generated if empty for Issuer/Holder/Verifier)
+                (Optional — auto-generated if empty for Issuer/Student/Verifier)
               </span>
             </label>
             <input
@@ -632,6 +649,19 @@ export function AdminUsersPage() {
                   value={newUser.registrationNumber}
                   onChange={(e) => setNewUser({ ...newUser, registrationNumber: e.target.value })}
                   className="pc-input px-3.5 py-2"
+                />
+                <input
+                  maxLength={4}
+                  pattern="\d{4}"
+                  placeholder="Aadhaar Last 4 Digits (Optional)"
+                  value={newUser.aadhaarLastFour}
+                  onChange={(e) =>
+                    setNewUser({
+                      ...newUser,
+                      aadhaarLastFour: e.target.value.replace(/\D/g, '').slice(0, 4),
+                    })
+                  }
+                  className="pc-input px-3.5 py-2 sm:col-span-2"
                 />
                 <input
                   required
@@ -757,7 +787,7 @@ export function AdminUsersPage() {
             <label className="block mb-1.5">
               Decentralized Identifier (DID){' '}
               <span className="text-xs font-normal text-[#5F7A78]">
-                (Optional — auto-generated if empty for Issuer/Holder/Verifier)
+                (Optional — auto-generated if empty for Issuer/Student/Verifier)
               </span>
             </label>
             <input
@@ -767,6 +797,30 @@ export function AdminUsersPage() {
               className="pc-input w-full px-3.5 py-2 font-mono"
             />
           </div>
+
+          {editTarget?.role_name === 'HOLDER' && (
+            <div>
+              <label className="block mb-1.5">
+                Aadhaar Last 4 Digits{' '}
+                <span className="text-xs font-normal text-[#5F7A78]">
+                  (Auto-fills on Issue Certificate)
+                </span>
+              </label>
+              <input
+                maxLength={4}
+                pattern="\d{4}"
+                value={editForm.aadhaarLastFour}
+                onChange={(e) =>
+                  setEditForm({
+                    ...editForm,
+                    aadhaarLastFour: e.target.value.replace(/\D/g, '').slice(0, 4),
+                  })
+                }
+                placeholder="e.g. 1234"
+                className="pc-input w-full px-3.5 py-2 font-mono"
+              />
+            </div>
+          )}
 
           <div className="flex justify-end gap-3 pt-2">
             <button
@@ -805,7 +859,7 @@ export function AdminUsersPage() {
               <option value="">Choose a role</option>
               <option value="ADMIN">Admin</option>
               <option value="ISSUER">Issuer</option>
-              <option value="HOLDER">Holder</option>
+              <option value="HOLDER">Student</option>
               <option value="VERIFIER">Verifier</option>
             </select>
           </div>
@@ -816,7 +870,7 @@ export function AdminUsersPage() {
                 onClick={downloadBulkTemplate}
                 className="pc-btn pc-btn-secondary inline-flex items-center gap-2 px-4 py-2 text-sm"
               >
-                <IconDownload /> Download {bulkRole.toLowerCase()} template
+                <IconDownload /> Download {formatRoleLabel(bulkRole).toLowerCase()} template
               </button>
               <div>
                 <label htmlFor="bulk-file" className="block mb-1.5">Upload Excel (.xlsx) or CSV file</label>

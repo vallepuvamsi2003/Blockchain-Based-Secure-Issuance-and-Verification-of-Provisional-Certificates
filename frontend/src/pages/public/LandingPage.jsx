@@ -39,7 +39,7 @@ const FEATURES = [
   {
     title: 'Role-Based Access Control',
     description:
-      'Strict server-side RBAC separation across Admin, Issuer, Holder, and Verifier portals with ownership checks.',
+      'Strict server-side RBAC separation across Admin, Issuer, Student, and Verifier portals with ownership checks.',
     icon: IconUsers,
   },
   {
@@ -53,7 +53,7 @@ const FEATURES = [
 const WORKFLOW_STEPS = [
   { step: '01', title: 'Create Certificate Template', desc: 'Institution defines reusable, versioned certificate templates.' },
   { step: '02', title: 'Issue Digital Credential', desc: 'Authorized issuer enters student records and signs the credential.' },
-  { step: '03', title: 'Receive Provisional Certificate', desc: 'Graduating student receives the credential in their holder wallet.' },
+  { step: '03', title: 'Receive Provisional Certificate', desc: 'Graduating student receives the credential in their student wallet.' },
   { step: '04', title: 'Share QR Code or Deep Link', desc: 'Student generates a high-entropy, revocable sharing link or QR code.' },
   { step: '05', title: 'Validate Credential Proof', desc: 'Verifier checks issuer DID, cryptographic signature, SHA-256 hash, and status.' },
   { step: '06', title: 'Display Verification Result', desc: 'System presents clear Valid, Invalid, or Service Unavailable outcomes.' },

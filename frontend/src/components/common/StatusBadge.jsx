@@ -3,12 +3,14 @@ import React from 'react';
 const STYLE_MAP = {
   VALID: 'bg-[#DCF5EE] text-[#0B7A60] border-[#7FD8C4]/60',
   ACTIVE: 'bg-[#DCF5EE] text-[#0B7A60] border-[#7FD8C4]/60',
+  APPROVED: 'bg-[#DCF5EE] text-[#0B7A60] border-[#7FD8C4]/60',
   ISSUED: 'bg-[#DCF5EE] text-[#0B7A60] border-[#7FD8C4]/60',
   DELIVERED: 'bg-[#DCF5EE] text-[#0B7A60] border-[#7FD8C4]/60',
   CONFIRMED: 'bg-[#DCF5EE] text-[#0B7A60] border-[#7FD8C4]/60',
   SUCCESS: 'bg-[#DCF5EE] text-[#0B7A60] border-[#7FD8C4]/60',
 
   PENDING: 'bg-[#FFE6DF] text-[#C2401F] border-[#FF6B4A]/35',
+  REJECTED: 'bg-[#FFE6DF] text-[#C2401F] border-[#FF6B4A]/35',
   ISSUANCE_PENDING: 'bg-[#FFE6DF] text-[#C2401F] border-[#FF6B4A]/35',
   DELIVERY_PENDING: 'bg-[#FFE6DF] text-[#C2401F] border-[#FF6B4A]/35',
   SIMULATED: 'bg-[#FFE6DF] text-[#C2401F] border-[#FF6B4A]/35',
@@ -38,6 +40,7 @@ const STYLE_MAP = {
 const DOT_MAP = {
   VALID: 'bg-[#0B7A60]',
   ACTIVE: 'bg-[#0B7A60]',
+  APPROVED: 'bg-[#0B7A60]',
   ISSUED: 'bg-[#0B7A60]',
   DELIVERED: 'bg-[#0B7A60]',
   CONFIRMED: 'bg-[#0B7A60]',

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { formatRoleLabel, useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import {
   IconAlert,
@@ -12,11 +12,8 @@ import {
   IconDashboard,
   IconDocumentCheck,
   IconKey,
-  IconLink,
   IconLogout,
   IconMenu,
-  IconNetwork,
-  IconQr,
   IconSearch,
   IconSettings,
   IconShare,
@@ -32,7 +29,6 @@ const ROLE_MENUS = {
     { to: '/admin/certificates', label: 'Certificate Monitoring', icon: IconCertificate },
     { to: '/admin/verification-logs', label: 'Verification Logs', icon: IconDocumentCheck },
     { to: '/admin/failed-verifications', label: 'Failed Verifications', icon: IconAlert },
-    { to: '/admin/network', label: 'BCovrin Network', icon: IconNetwork },
     { to: '/admin/analytics', label: 'Reports & Analytics', icon: IconChart },
     { to: '/admin/notifications', label: 'Notifications', icon: IconBell },
     { to: '/admin/settings', label: 'Settings', icon: IconSettings },
@@ -43,7 +39,6 @@ const ROLE_MENUS = {
     { to: '/issuer/templates/new', label: 'Create Template', icon: IconTemplate, end: true },
     { to: '/issuer/issue', label: 'Issue Certificate', icon: IconCertificate, end: true },
     { to: '/issuer/credentials', label: 'Issued Certificates', icon: IconDocumentCheck },
-    { to: '/issuer/delivery', label: 'Credential Delivery', icon: IconShare },
     { to: '/issuer/revocation', label: 'Revocation Management', icon: IconAlert },
     { to: '/issuer/notifications', label: 'Notifications', icon: IconBell },
     { to: '/issuer/profile', label: 'Settings', icon: IconSettings },
@@ -51,7 +46,7 @@ const ROLE_MENUS = {
   HOLDER: [
     { to: '/holder', label: 'Dashboard', icon: IconDashboard, end: true },
     { to: '/holder/certificates', label: 'My Certificates', icon: IconCertificate },
-    { to: '/holder/share', label: 'Share Certificate', icon: IconQr },
+    { to: '/holder/share', label: 'Share Certificate', icon: IconDocumentCheck },
     { to: '/holder/shares', label: 'Sharing History', icon: IconShare },
     { to: '/holder/notifications', label: 'Notifications', icon: IconBell },
     { to: '/holder/profile', label: 'Profile', icon: IconSettings },
@@ -59,8 +54,7 @@ const ROLE_MENUS = {
   VERIFIER: [
     { to: '/verifier', label: 'Dashboard', icon: IconDashboard, end: true },
     { to: '/verifier/verify', label: 'Verify Certificate', icon: IconDocumentCheck },
-    { to: '/verifier/scan', label: 'Scan QR Code', icon: IconQr },
-    { to: '/verifier/deep-link', label: 'Deep Link Verification', icon: IconLink },
+    { to: '/verifier/requests', label: 'Verification Requests', icon: IconShare },
     { to: '/verifier/history', label: 'Verification History', icon: IconChart },
     { to: '/verifier/notifications', label: 'Notifications', icon: IconBell },
     { to: '/verifier/profile', label: 'Profile', icon: IconSettings },
@@ -267,7 +261,7 @@ export function DashboardLayout() {
               </div>
             ) : (
               <>
-                <p className="font-semibold text-white">{user?.role} Portal</p>
+                <p className="font-semibold text-white">{formatRoleLabel(user?.role)} Portal</p>
                 <p className="text-[#7FA9A3] truncate mt-0.5 font-mono text-[11px]">{user?.did || 'DID Enrolled'}</p>
               </>
             )}
@@ -417,7 +411,7 @@ export function DashboardLayout() {
                 </div>
                 <div className="hidden sm:block text-left">
                   <p className="text-xs font-bold text-[#0D2B2C] leading-tight">{user?.fullName}</p>
-                  <p className="text-[11px] text-[#5F7A78]">{user?.role}</p>
+                  <p className="text-[11px] text-[#5F7A78]">{formatRoleLabel(user?.role)}</p>
                 </div>
               </button>
 

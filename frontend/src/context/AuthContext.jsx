@@ -10,6 +10,13 @@ export const ROLE_HOME_ROUTES = {
   VERIFIER: '/verifier',
 };
 
+export function formatRoleLabel(role, { titleCase = false } = {}) {
+  const upper = String(role || '').toUpperCase();
+  const label = upper === 'HOLDER' ? 'STUDENT' : upper;
+  if (!titleCase) return label;
+  return label ? label.charAt(0) + label.slice(1).toLowerCase() : '';
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [integrationMode, setIntegrationMode] = useState('real');

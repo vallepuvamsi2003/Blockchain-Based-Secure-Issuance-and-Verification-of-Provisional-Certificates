@@ -35,11 +35,12 @@ const DEFAULT_CONFIG = {
     'cgpa',
     'issuanceDate',
     'validityPeriod',
+    'aadhaarLastFour',
   ],
 };
 
 const FIELD_OPTIONS = [
-  ['rollNumber', 'Roll Number'],
+  ['rollNumber', 'Hall Ticket No.'],
   ['registrationNumber', 'Registration Number'],
   ['degree', 'Degree'],
   ['branch', 'Specialization'],
@@ -48,6 +49,7 @@ const FIELD_OPTIONS = [
   ['cgpa', 'Final CGPA'],
   ['issueDate', 'Date of Issue'],
   ['validityPeriod', 'Validity'],
+  ['aadhaarLastFour', 'Aadhaar Last 4 Digits'],
 ];
 
 export function TemplateEditorPage() {
